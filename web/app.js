@@ -1,5 +1,10 @@
 const byId = id => document.getElementById(id);
 byId('address').textContent = location.host;
+if (location.hash) {
+  const invite = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+  if (/^[a-f0-9]{32}$/.test(invite)) byId('invite').value = invite;
+}
 
 async function connect() {
   const response = await fetch('/api/offer');

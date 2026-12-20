@@ -4,24 +4,22 @@ Updated 2026-12-21 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The first host and browser prototype is ready for device testing. Follow [README.md](README.md) for build, certificate and trial instructions. The original `DropMesh-PRD.md` is local and untracked. See its sections 5 and 9 if available.
+Build and run the Android host using [README.md](README.md). The local test APK is `target/android/DropMesh-debug.apk`. Keep signing material and device credentials out of Git. The original `DropMesh-PRD.md` is local and untracked. Its sections 5 and 9 define the first feasibility trial.
 
-1. Run the ARM64 executable on an Android phone in an on-device terminal. Confirm it can listen on the selected private IP and write the test directory. Record Android version and terminal environment. There is no APK or app target SDK yet.
-2. With Windows off and the router disconnected from the internet, open the trusted HTTPS page in iPad Safari. Transfer two different 100 MB files in opposite directions and compare the saved bytes. Repeat on an Android tablet. Record OS versions, trust setup and outcomes.
-3. Repeat after an address change and with multicast blocked. Check that mismatched certificates fail safely. Run a separate Windows-to-iPad trial. Keep each untested case open.
-4. If the terminal cannot run the executable independently, prioritize a thin Android host interface. After the device trial, implement durable checkpoints, restart reconciliation and non-seekable Android document access.
+1. Install on the Android phone and tablet. Record the OS, network permission outcome, local address, certificate format and Safari trust setup. Test permission denial and recovery on Android 17.
+2. With the router offline and Windows off, run a 100 MB transfer in both directions between each Android host and iPad Safari. Scan the QR code, check the six digits, use local storage and compare saved copies. Test manual entry separately.
+3. Retest after an address change, certificate mismatch and multicast suppression. Record Windows hosting separately. The full release matrix covers 12 directions and 18 combinations of host and direction.
+4. Next engineering work includes resumable chunks, restart reconciliation, cleanup of abandoned staging files and testing non-seekable document providers. Preserve verified private files until export succeeds or the owner explicitly discards them.
 
-## Verified on Windows
+## Verified on the development machine
 
-- Built Windows debug and release executables and cross-compiled the Android ARM64 release executable with NDK r27c. Checked the Android ELF architecture. No Android device was connected.
-- Three Rust tests passed for source snapshots, byte ranges, corruption and overwrite prevention. Formatting and Clippy checks passed.
-- `node tests/browser.mjs` passed in Chrome on loopback. A 100 MB download and a different 100 MB upload matched their sources by independent SHA-256 comparison. The browser also detected a wrong saved copy and verified the correct copy with BLAKE3.
-- The trial checked TLS rejection without trust, private endpoint access, invitation reuse, declined offers, partial and unsatisfiable ranges, disconnect and local browser requests. Inspected the interface at 390 and 1024 pixels.
+- The Android trial APK targets SDK 37 with minimum 26. It contains ARM64 and x86-64 libraries built with NDK r27c. APK signature and 16 KiB ZIP alignment checks passed.
+- On an Android 11 x86-64 emulator, selected a certificate and local document with the Android picker. The default OpenSSL 3 bundle failed to import. A disposable compatibility bundle worked. The app displayed an invitation and accepted the matching code through a native dialog.
+- A Windows HTTPS test client used an ADB connection to the emulator. The host served 100,000,000 bytes that matched the original and accepted a different 100,000,000-byte upload after approval. Forced app restart after disconnect preserved the verified upload. Export to Downloads passed readback and an independent SHA-256 comparison.
+- On Windows, four Rust tests and Clippy passed. `node tests/browser.mjs` passed in Chrome on loopback with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
 
-## Remaining limits
+## Open limits
 
-The automated browser test pins a temporary certificate in Chrome. It cannot establish Safari trust, Android runtime behavior, offline LAN operation or performance. No physical device pair has passed yet. Record 12 transfer directions and 18 host/direction combinations for release.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Incomplete uploads restart from zero. The installed peer client, Windows GUI and discovery are pending.
 
-The trial allows one offered file and one accepted upload up to 1 GiB each. Restart interrupted uploads. Persistent recovery, discovery, QR pairing, installed app shells, cleanup after forced termination, diagnostics and accessibility testing remain open.
-
-Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`. Keep device credentials and private evidence out of Git.
+Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.

@@ -61,8 +61,11 @@ try {
   page.on('console', m => {
     if (m.type() === 'error' && !/status of (401|403|410) /.test(m.text())) errors.push(m.text());
   });
-  await page.goto(origin);
+  await page.goto(origin + '/#' + invite);
+  assert.equal(page.url(), origin + '/');
+  assert.equal(await page.inputValue('#invite'), invite);
   if (process.env.DROPMESH_SCREENSHOTS) await page.screenshot({path: 'target/join.png'});
+  await page.fill('#invite', '');
   await page.fill('#invite', invite);
   await page.press('#invite', 'Enter');
   await page.waitForSelector('#code:not(:empty)');

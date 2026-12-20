@@ -1,6 +1,6 @@
 # DropMesh architecture
 
-DropMesh is a local file transfer prototype for Windows, Android and iPad. The command-line host and browser client work together on Windows loopback. The application shells and physical-device matrix are still pending.
+DropMesh is a local file transfer prototype for Windows, Android and iPad. A command-line host and a native Android host share the same Rust engine. The browser client runs locally. Physical-device testing is pending.
 
 ## Design decisions
 
@@ -49,3 +49,13 @@ The host copies one file to a private working directory before advertising its B
 The browser uses a worker and bundled WebAssembly to hash files in 4 MiB slices. A download is verified only when the user selects the saved copy and it matches. For uploads, the host approves the metadata first. It checks sequential chunk hashes, rereads the staged file, then publishes it without overwriting the host-selected destination. Peer-supplied names never select a local path.
 
 One chunk at a time keeps memory use predictable. A failed upload restarts from zero. Durable checkpoints and reconciliation after a process crash require a later storage milestone.
+
+### 006. Run the trial host inside an Android activity
+
+**Implemented for the feasibility trial on 2026-12-21**
+
+The command-line approach in decision 004 needs an on-device terminal. To let Android users host independently, the trial APK calls the shared Rust library through JNI. A single Java activity owns the system pickers, local network permission, QR display and approval dialogs. The console and activity both implement the same host callbacks. A native activity lets us test the Android file and network APIs before committing to the proposed Tauri interface. It adds a small platform-specific UI to maintain.
+
+Android passes a borrowed document descriptor, which Rust duplicates and reads sequentially. The snapshot works with streams that cannot seek. The private destination survives an app restart after a completed upload. Android exports it through the document picker and compares SHA-256 digests of the private file and the provider's saved copy before clearing the private file. This extra read protects against an incomplete provider write. Failed exports leave the verified original available for retry.
+
+The device owner supplies a password-protected PKCS#12 identity. Android checks the leaf validity period and exact IP address, then passes the leaf and key to rustls in memory. The browser validates trust separately. The invitation travels in a URL fragment that the browser clears on load. Sharing stops when the activity goes into the background. This avoids a background service during the trial and requires the user to keep the app open.

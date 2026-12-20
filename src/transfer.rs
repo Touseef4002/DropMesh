@@ -50,11 +50,26 @@ impl Offer {
         if !input.metadata()?.is_file() || input.metadata()?.len() > LIMIT {
             return Err(io::Error::other("Offer a regular file up to 1 GiB"));
         }
-        // The original can change between hashing and a browser range request.
+        Self::from_reader(
+            input,
+            source.file_name().unwrap().to_string_lossy().into_owned(),
+            directory,
+        )
+    }
+
+    pub(crate) fn from_reader(
+        input: impl Read,
+        name: String,
+        directory: &Path,
+    ) -> io::Result<Self> {
+        // Android document providers may stream without a known length or seek support.
         let mut snapshot = NamedTempFile::new_in(directory)?;
         let size = io::copy(&mut input.take(LIMIT + 1), &mut snapshot)?;
+        if size > LIMIT {
+            return Err(io::Error::other("File exceeds 1 GiB"));
+        }
         let manifest = Manifest {
-            name: source.file_name().unwrap().to_string_lossy().into_owned(),
+            name,
             size,
             digest: digest(snapshot.as_file_mut())?,
         };
@@ -152,6 +167,19 @@ mod tests {
         ] {
             assert_eq!(byte_range(invalid, 5), None);
         }
+    }
+
+    #[test]
+    fn reads_a_non_seekable_source_without_trusting_its_display_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let stream = b"first".as_slice().chain(b"second".as_slice());
+        let offer = Offer::from_reader(stream, "notes.pdf".into(), dir.path()).unwrap();
+        assert_eq!(offer.manifest.size, 11);
+        assert_eq!(
+            offer.manifest.digest,
+            blake3::hash(b"firstsecond").to_string()
+        );
+        assert!(Offer::from_reader(io::empty(), "../bad".into(), dir.path()).is_err());
     }
 
     #[test]

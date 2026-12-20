@@ -1,6 +1,26 @@
 # DropMesh
 
-DropMesh transfers files over a local HTTPS connection. This first prototype pairs one browser with a command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
+DropMesh transfers files over a local HTTPS connection. Pair one browser with the Android app or a command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
+
+## Android host app
+
+The trial APK supports ARM64 and x86-64, requires Android 8 or later and targets Android 17. Use PowerShell 7.3+, JDK 17, Rust stable, Node.js, Android SDK Platform 37.0, Build Tools 37.0.0 and NDK r27c on Windows. Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME` to the installed directories. From the repository root run the following.
+
+```powershell
+npm ci --ignore-scripts
+rustup target add aarch64-linux-android x86_64-linux-android
+./android/build.ps1
+```
+
+The build verifies the signature and native library alignment of `target/android/DropMesh-debug.apk`. It uses a local debug signing key in `.tools`. Keep that directory private. There is no production signing key. Install the APK on your own test device using the system installer or `adb install -r target/android/DropMesh-debug.apk`.
+
+1. Check the address shown in DropMesh. Follow the Safari trust instructions below. On the signing machine, package the host's leaf certificate and matching key with `openssl pkcs12 -export -in host.pem -inkey host.key -out host.p12`. Enter a strong, unique export password. Transfer the protected bundle to the intended host only. Never include the CA private key.
+2. Choose the bundle and a local file in DropMesh, enter the password and tap **Start session**. Allow local network access when prompted. Keep DropMesh visible. Leaving the activity stops sharing.
+3. Scan the QR code or open the local HTTPS address and enter the invitation manually. Tap **Request connection**. Compare the six digits and approve on Android. If the certificate is untrusted, stop and repair the trust setup.
+4. In the browser, download and check the saved copy. To send a file back, use **Send file** and approve the offer on Android. Wait for verification before ending the session.
+5. Choose **Stop sharing**, then **Save a copy**. The Android app keeps the verified upload across restarts until it reads back a matching export or you explicitly discard it. If export fails, check for partial files before retrying.
+
+The Android 11 emulator rejected a default OpenSSL 3 PKCS#12 bundle. The test used a disposable compatibility bundle with `-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -iter 100000`. These are legacy settings for short-lived test identities only. Prefer the default format wherever supported. Delete the trial bundle after testing.
 
 ## Run the automated trial
 
@@ -29,9 +49,9 @@ cargo run --locked -- 192.168.1.20:8443 lab/host.pem lab/host.key lab/offer.bin 
 4. Choose a file under **Send to host**. Approve its name and size on the host. The host checks every chunk and the full staged file before saving under the host-selected name.
 5. Choose **Disconnect** or press Ctrl+C on the host. Start a new session with a new output path for another upload. An abrupt process kill can leave temporary copies in the working folder.
 
-## Android ARM64 trial
+## Optional Android ARM64 command line
 
-This build produces a terminal executable. An Android app and storage picker are still pending. On Windows, point `ANDROID_NDK_HOME` at an extracted Android NDK. The tested cross-build used r27c and API 26. See the [NDK toolchain guide](https://developer.android.com/ndk/guides/other_build_systems).
+For a terminal executable, point `ANDROID_NDK_HOME` at an extracted Android NDK. The tested cross-build used r27c and API 26. See the [NDK toolchain guide](https://developer.android.com/ndk/guides/other_build_systems).
 
 ```powershell
 rustup target add aarch64-linux-android
@@ -62,6 +82,6 @@ With the router's internet connection unplugged and Windows off, repeat the 100 
 
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. Interrupted uploads restart from zero. There is no persistent queue, discovery, QR pairing, installed application shell or production security review yet.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. Interrupted uploads restart from zero. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery, the Windows GUI and a production security review are still pending.
 
-[Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE)
+[Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

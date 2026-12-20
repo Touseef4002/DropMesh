@@ -12,3 +12,6 @@
 *.csr
 *.crt
 *.part
+*.jks
+*.keystore
+*.apk

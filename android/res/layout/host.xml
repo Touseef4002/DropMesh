@@ -1,0 +1,38 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fitsSystemWindows="true" android:fillViewport="true">
+    <LinearLayout style="@style/Column" android:padding="24dp" android:focusableInTouchMode="true">
+        <TextView style="@style/Line" android:text="DropMesh" android:textSize="30sp"
+            android:textStyle="bold" android:textColor="#102C3A" android:drawableStart="@drawable/icon"
+            android:drawablePadding="12dp" android:gravity="center_vertical"/>
+        <TextView style="@style/Line" android:id="@+id/status" android:accessibilityLiveRegion="polite"/>
+        <LinearLayout style="@style/Column" android:id="@+id/setup">
+            <TextView style="@style/Label" android:text="Local IPv4 address" android:labelFor="@+id/address"/>
+            <EditText style="@style/Line" android:id="@id/address" android:hint="192.168.1.20"
+                android:inputType="textNoSuggestions" android:digits="0123456789." android:maxLength="15"
+                android:minHeight="48dp" android:singleLine="true"/>
+            <TextView style="@style/Label" android:text="Host certificate"/>
+            <TextView style="@style/Line" android:text="Use your own password-protected .p12 file for this address."/>
+            <Button style="@style/Action" android:id="@+id/identity" android:text="Choose certificate"/>
+            <EditText style="@style/Line" android:id="@+id/password" android:inputType="textPassword"
+                android:hint="Certificate password" android:saveEnabled="false" android:importantForAutofill="no"
+                android:minHeight="48dp" android:singleLine="true"/>
+            <TextView style="@style/Label" android:text="File to offer"/>
+            <Button style="@style/Action" android:id="@+id/offer" android:text="Choose a file up to 1 GiB"/>
+            <Button style="@style/Primary" android:id="@+id/start" android:text="Start session"/>
+        </LinearLayout>
+        <LinearLayout style="@style/Column" android:id="@+id/session" android:visibility="gone">
+            <ImageView android:id="@+id/qr" android:layout_width="240dp" android:layout_height="240dp"
+                android:layout_gravity="center" android:contentDescription="Scan to join this session"/>
+            <TextView style="@style/Line" android:id="@+id/invite" android:gravity="center"
+                android:fontFamily="monospace" android:textIsSelectable="true" android:saveEnabled="false"/>
+            <Button style="@style/Primary" android:id="@+id/stop" android:text="Stop sharing"/>
+        </LinearLayout>
+        <LinearLayout style="@style/Column" android:id="@+id/export" android:visibility="gone">
+            <TextView style="@style/Label" android:text="Verified file in private storage"/>
+            <TextView style="@style/Line" android:text="Save a copy to a local folder. DropMesh will read it back before clearing the private copy."/>
+            <Button style="@style/Primary" android:id="@+id/save" android:text="Save a copy"/>
+            <Button style="@style/Action" android:id="@+id/discard" android:text="Discard private copy"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
