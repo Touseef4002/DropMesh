@@ -1,7 +1,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:fitsSystemWindows="true" android:fillViewport="true">
-    <LinearLayout style="@style/Column" android:padding="24dp" android:focusableInTouchMode="true">
+    <LinearLayout style="@style/Column" android:paddingHorizontal="24dp" android:paddingVertical="16dp" android:focusableInTouchMode="true">
         <TextView style="@style/Line" android:text="DropMesh" android:textSize="30sp"
             android:textStyle="bold" android:textColor="#102C3A" android:drawableStart="@drawable/icon"
             android:drawablePadding="12dp" android:gravity="center_vertical"/>
@@ -12,7 +12,7 @@
                 android:inputType="textNoSuggestions" android:digits="0123456789." android:maxLength="15"
                 android:minHeight="48dp" android:singleLine="true"/>
             <TextView style="@style/Label" android:text="Host certificate"/>
-            <TextView style="@style/Line" android:text="Use your own password-protected .p12 file for this address."/>
+            <TextView style="@style/Line" android:text="Choose your private .p12 file for this address."/>
             <Button style="@style/Action" android:id="@+id/identity" android:text="Choose certificate"/>
             <EditText style="@style/Line" android:id="@+id/password" android:inputType="textPassword"
                 android:hint="Certificate password" android:saveEnabled="false" android:importantForAutofill="no"

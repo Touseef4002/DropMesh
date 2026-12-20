@@ -16,6 +16,7 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 - The Android trial APK targets SDK 37 with minimum 26. It contains ARM64 and x86-64 libraries built with NDK r27c. APK signature and 16 KiB ZIP alignment checks passed.
 - On an Android 11 x86-64 emulator, selected a certificate and local document with the Android picker. The default OpenSSL 3 bundle failed to import. A disposable compatibility bundle worked. The app displayed an invitation and accepted the matching code through a native dialog.
 - A Windows HTTPS test client used an ADB connection to the emulator. The host served 100,000,000 bytes that matched the original and accepted a different 100,000,000-byte upload after approval. Forced app restart after disconnect preserved the verified upload. Export to Downloads passed readback and an independent SHA-256 comparison.
+- Sending the activity to the background during a pairing dialog rejected the pending request. A new session then passed the two 100 MB transfers again. Cancelling the save picker retained the verified copy. Retrying with an existing name created a numbered copy in Downloads, and both saved files matched the upload.
 - On Windows, four Rust tests and Clippy passed. `node tests/browser.mjs` passed in Chrome on loopback with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
 
 ## Open limits

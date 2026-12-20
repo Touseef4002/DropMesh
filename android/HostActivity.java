@@ -22,7 +22,7 @@ import java.net.InetAddress;
 import java.security.*;
 import java.security.cert.X509Certificate;
 import java.util.*;
-import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
 
 public final class HostActivity extends Activity {
     static { System.loadLibrary("dropmesh"); }
@@ -42,7 +42,6 @@ public final class HostActivity extends Activity {
     private volatile boolean hosting;
     private boolean exporting;
     private AlertDialog dialog;
-    private final BlockingQueue<Boolean> answer = new ArrayBlockingQueue<>(1);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -166,9 +165,14 @@ public final class HostActivity extends Activity {
                 if (input == null) throw new IOException();
                 store.load(input, pass);
             }
-            String alias = Collections.list(store.aliases()).stream().filter(a -> {
-                try { return store.isKeyEntry(a); } catch (KeyStoreException e) { return false; }
-            }).findFirst().orElseThrow(KeyStoreException::new);
+            String alias = null;
+            for (String entry : Collections.list(store.aliases())) {
+                if (store.isKeyEntry(entry)) {
+                    if (alias != null) throw new KeyStoreException();
+                    alias = entry;
+                }
+            }
+            if (alias == null) throw new KeyStoreException();
             X509Certificate cert = (X509Certificate) store.getCertificate(alias);
             cert.checkValidity();
             if (cert.getBasicConstraints() >= 0 || cert.getSubjectAlternativeNames() == null ||
@@ -198,27 +202,27 @@ public final class HostActivity extends Activity {
     public boolean onHostEvent(String kind, String detail) {
         if (!hosting) return false;
         if ("approve".equals(kind)) {
-            answer.clear();
+            // A disconnect can dismiss a pending request before the user responds.
+            CompletableFuture<Boolean> answer = new CompletableFuture<>();
             runOnUiThread(() -> {
-                if (!hosting) return;
+                if (!hosting || (dialog != null && dialog.isShowing())) {
+                    answer.complete(false);
+                    return;
+                }
                 hideInvite();
                 dialog = new AlertDialog.Builder(this).setTitle("Approval required")
                     .setMessage(detail).setCancelable(false)
-                    .setNegativeButton("Decline", (d, w) -> answer.offer(false))
-                    .setPositiveButton("Approve", (d, w) -> answer.offer(true)).show();
+                    .setNegativeButton("Decline", (d, w) -> answer.complete(false))
+                    .setPositiveButton("Approve", (d, w) -> answer.complete(true))
+                    .setOnDismissListener(d -> answer.complete(false)).show();
             });
-            try {
-                boolean accepted = answer.take();
-                runOnUiThread(() -> {
-                    if (!hosting) return;
-                    status.setText(accepted ? "Approved. Keep DropMesh open while transferring."
-                        : "Request declined. Restart sharing for a new invitation.");
-                });
-                return hosting && accepted;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
+            boolean accepted = answer.join();
+            runOnUiThread(() -> {
+                if (!hosting) return;
+                status.setText(accepted ? "Approved. Keep DropMesh open while transferring."
+                    : "Request declined. Restart sharing for a new invitation.");
+            });
+            return hosting && accepted;
         }
         runOnUiThread(() -> {
             if (!hosting) return;
@@ -260,7 +264,6 @@ public final class HostActivity extends Activity {
         hosting = false;
         hideInvite();
         if (dialog != null) dialog.dismiss();
-        answer.offer(false);
         stopHost();
         status.setText("Stopping…");
     }

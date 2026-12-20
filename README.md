@@ -20,6 +20,8 @@ The build verifies the signature and native library alignment of `target/android
 4. In the browser, download and check the saved copy. To send a file back, use **Send file** and approve the offer on Android. Wait for verification before ending the session.
 5. Choose **Stop sharing**, then **Save a copy**. The Android app keeps the verified upload across restarts until it reads back a matching export or you explicitly discard it. If export fails, check for partial files before retrying.
 
+To check interruption handling, press Home while a pairing dialog is open. The pending request should fail. Return to DropMesh, start a new session and confirm that it requires a fresh approval. After an upload, cancel the save picker once and check that **Save a copy** remains available.
+
 The Android 11 emulator rejected a default OpenSSL 3 PKCS#12 bundle. The test used a disposable compatibility bundle with `-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -iter 100000`. These are legacy settings for short-lived test identities only. Prefer the default format wherever supported. Delete the trial bundle after testing.
 
 ## Run the automated trial
