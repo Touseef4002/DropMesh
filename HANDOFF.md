@@ -1,29 +1,27 @@
 # DropMesh handoff
 
-Updated 2026-12-19 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
+Updated 2026-12-21 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
 
 ## Where to resume
 
-The initial requirements review is complete. The local `DropMesh-PRD.md` remains untracked and will be absent from a fresh clone. The next proposed milestone is the trusted HTTPS feasibility test in sections 5 and 9. Record the OS versions, Android target SDK, and how the iPad resolves and trusts each host before testing.
+The first host and browser prototype is ready for device testing. Follow [README.md](README.md) for build, certificate and trial instructions. The original `DropMesh-PRD.md` is local and untracked. See its sections 5 and 9 if available.
 
-1. With Windows off and the router disconnected from the internet, serve the client from an Android phone. Check that Safari validates the certificate and loads without external requests.
-2. Transfer a 100 MB file in each direction. Compare each saved file's digest with its source. Repeat with the Android tablet and after a host address change.
-3. Check HTTPS on Windows separately. Record trust setup, device results, and failures before marking iPad support complete.
+1. Run the ARM64 executable on an Android phone in an on-device terminal. Confirm it can listen on the selected private IP and write the test directory. Record Android version and terminal environment. There is no APK or app target SDK yet.
+2. With Windows off and the router disconnected from the internet, open the trusted HTTPS page in iPad Safari. Transfer two different 100 MB files in opposite directions and compare the saved bytes. Repeat on an Android tablet. Record OS versions, trust setup and outcomes.
+3. Repeat after an address change and with multicast blocked. Check that mismatched certificates fail safely. Run a separate Windows-to-iPad trial. Keep each untested case open.
+4. If the terminal cannot run the executable independently, prioritize a thin Android host interface. After the device trial, implement durable checkpoints, restart reconciliation and non-seekable Android document access.
 
-## Open questions from the review
+## Verified on Windows
 
-- Can Safari reach a certificate-valid address when multicast is blocked? Test this separately from an address change. Check Android local network permission denial and recovery for both hosting and joining.
-- How will each advertised digest and range response stay tied to one file version if the source changes during transfer? Include non-seekable Android sources.
-- How will a restarted receiver recognize a completed export if it crashed before recording the receipt? Test that retrying cannot silently create a second copy.
-- The 12 directions cover 18 cases when both possible hosts are exercised for installed pairs. Decide how to record host coverage and add explicit checks for cancellation, cleanup, diagnostic privacy, and accessibility.
+- Built Windows debug and release executables and cross-compiled the Android ARM64 release executable with NDK r27c. Checked the Android ELF architecture. No Android device was connected.
+- Three Rust tests passed for source snapshots, byte ranges, corruption and overwrite prevention. Formatting and Clippy checks passed.
+- `node tests/browser.mjs` passed in Chrome on loopback. A 100 MB download and a different 100 MB upload matched their sources by independent SHA-256 comparison. The browser also detected a wrong saved copy and verified the correct copy with BLAKE3.
+- The trial checked TLS rejection without trust, private endpoint access, invitation reuse, declined offers, partial and unsatisfiable ranges, disconnect and local browser requests. Inspected the interface at 390 and 1024 pixels.
 
-## Current state
+## Remaining limits
 
-- The repository contains project documentation only. No implementation is in progress.
-- [ARCHITECTURE.md](ARCHITECTURE.md) distinguishes the accepted documentation workflow from proposed application decisions.
-- GitHub visibility, the `origin` remote, the initial push, and local Markdown links were verified. There are no build or test commands yet.
-- The main open question is whether Safari can establish trust reliably on the target network. No device tests have run.
+The automated browser test pins a temporary certificate in Chrome. It cannot establish Safari trust, Android runtime behavior, offline LAN operation or performance. No physical device pair has passed yet. Record 12 transfer directions and 18 host/direction combinations for release.
 
-## Continuing the work
+The trial allows one offered file and one accepted upload up to 1 GiB each. Restart interrupted uploads. Persistent recovery, discovery, QR pairing, installed app shells, cleanup after forced termination, diagnostics and accessibility testing remain open.
 
-Read [AGENTS.md](AGENTS.md) for the milestone and documentation workflow. Run `git status -sb` and `git log -3 --oneline` to check the working tree and recent history before editing. Update this file with the latest verified state and next step when handing off.
+Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`. Keep device credentials and private evidence out of Git.

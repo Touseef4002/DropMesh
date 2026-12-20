@@ -1,6 +1,6 @@
 # DropMesh architecture
 
-DropMesh is a proposed local file transfer tool for Windows, Android phones and tablets, and iPad. The design below is based on the 19 December 2026 product proposal. No application code or device test results exist yet.
+DropMesh is a local file transfer prototype for Windows, Android and iPad. The command-line host and browser client work together on Windows loopback. The application shells and physical-device matrix are still pending.
 
 ## Design decisions
 
@@ -31,3 +31,21 @@ HTTPS lets installed apps and Safari use the same protocol. A second transport s
 The host serves all web assets locally. Safari can join and send or receive files without a native iPad build, but the iPad cannot host a session. A QR invitation identifies the session. Safari must separately trust the certificate for the host address.
 
 If trust fails, pairing must stop. Test offline transfers in both directions and repeat after an address change. If certificate setup proves impractical, evaluate the build and signing requirements for a native iPad client.
+
+### 004. Test the host and browser before building the installed interfaces
+
+**Implemented for the feasibility trial on 2026-12-21**
+
+The same Rust program builds for Windows and Android ARM64. Axum serves both the API and embedded browser assets over rustls. A command-line host keeps certificate and transfer tests independent of Tauri packaging. It requires a terminal and readable file paths, so the trial cannot establish Android app permissions or document-provider support.
+
+The host binds to one private or loopback IPv4 address. The device owner supplies a matching certificate and key. One 128-bit invitation expires after two minutes or five incorrect guesses. A matching invitation consumes it, and the host confirms the browser's displayed code. A secure HTTP-only cookie identifies the approved session. The server checks the origin of state changes. Disconnect closes the session and stops the listener.
+
+### 005. Keep the offered bytes stable and verify before saving
+
+**Implemented for the feasibility trial on 2026-12-21**
+
+The host copies one file to a private working directory before advertising its BLAKE3 digest. Later edits to the original cannot mix versions across HTTP range requests. The digest also serves as the strong ETag. This costs an extra local copy and limits the prototype to 1 GiB per file.
+
+The browser uses a worker and bundled WebAssembly to hash files in 4 MiB slices. A download is verified only when the user selects the saved copy and it matches. For uploads, the host approves the metadata first. It checks sequential chunk hashes, rereads the staged file, then publishes it without overwriting the host-selected destination. Peer-supplied names never select a local path.
+
+One chunk at a time keeps memory use predictable. A failed upload restarts from zero. Durable checkpoints and reconciliation after a process crash require a later storage milestone.

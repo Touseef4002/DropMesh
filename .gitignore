@@ -1,0 +1,14 @@
+/.tools/
+/.taste-skill/
+/target/
+/node_modules/
+/lab/
+*.pem
+*.key
+*.p12
+*.pfx
+*.der
+*.srl
+*.csr
+*.crt
+*.part

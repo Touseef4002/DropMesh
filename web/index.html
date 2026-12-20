@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DropMesh · Local transfer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><strong>DropMesh</strong><span id="address"></span></header>
+  <main>
+    <section id="pair">
+      <h1>Connect to a device</h1>
+      <p>Enter the invitation shown on the host. It expires after two minutes.</p>
+      <form id="join">
+        <label for="invite">Invitation</label>
+        <input id="invite" required pattern="[0-9a-fA-F]{32}" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="32 characters">
+        <button>Request connection</button>
+      </form>
+      <output id="code"></output>
+      <p id="pairStatus" role="status"></p>
+    </section>
+    <section id="session" hidden>
+      <div class="bar"><h1 tabindex="-1">Transfer files</h1><button class="secondary" id="disconnect">Disconnect</button></div>
+      <p>Keep this tab open during the transfer.</p>
+      <div class="actions">
+      <article>
+        <h2>Receive from host</h2>
+        <div class="bar"><div><strong id="name"></strong><small id="size"></small></div>
+          <a href="/api/download" download="dropmesh.bin" id="download">Download</a></div>
+        <p>Save <b>dropmesh.bin</b> locally, then select the saved copy to check it on this device.</p>
+        <details><summary>Expected BLAKE3 digest</summary><code id="digest"></code></details>
+        <label for="verify">Check saved file</label>
+        <input type="file" id="verify">
+        <p id="checked" role="status"></p>
+      </article>
+      <article>
+        <h2>Send to host</h2>
+        <p>Choose one file up to 1 GiB. The host must approve it before the upload starts.</p>
+        <input type="file" id="source" aria-label="File to send">
+        <button id="send" disabled>Send file</button>
+        <progress id="progress" max="100" value="0" aria-label="Upload progress" hidden></progress>
+        <p id="sent" role="status"></p>
+      </article>
+      </div>
+    </section>
+    <p id="ended" role="status"></p>
+  </main>
+</body>
+</html>
