@@ -100,12 +100,13 @@ send.onclick = async () => {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name: file.name, size: file.size, digest})
     });
-    if (response.status !== 202) throw new Error(response.status === 409
+    if (response.status === 412) throw new Error('Select the original file to resume the previous upload.');
+    if (![201, 202].includes(response.status)) throw new Error(response.status === 409
       ? 'Destination in use. Restart the host with a new output file.' : 'File not accepted. Check with the host.');
     status.textContent = 'Sending file…';
     byId('progress').value = 0;
     byId('progress').hidden = false;
-    await processFile(file, true);
+    if (response.status === 202) await processFile(file, await response.json());
     status.textContent = 'Saved and verified on the host. Start a new session to send another file.';
   } catch (error) {
     status.textContent = error.message;

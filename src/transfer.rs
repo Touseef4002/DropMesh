@@ -1,17 +1,16 @@
 use std::{
     fs::File,
-    io::{self, Read, Seek, Write},
+    io::{self, Read, Seek},
     path::Path,
 };
 
-use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use tempfile::NamedTempFile;
 
 pub const CHUNK: usize = 4 * 1024 * 1024;
 const LIMIT: u64 = 1024 * 1024 * 1024;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub name: String,
@@ -32,7 +31,7 @@ impl Manifest {
     }
 }
 
-fn digest(file: &mut File) -> io::Result<String> {
+pub(crate) fn digest(file: &mut File) -> io::Result<String> {
     file.rewind()?;
     let mut hash = blake3::Hasher::new();
     hash.update_reader(file)?;
@@ -77,51 +76,6 @@ impl Offer {
             return Err(io::Error::other("Invalid offer name or size"));
         }
         Ok(Self { manifest, snapshot })
-    }
-}
-
-pub struct Upload {
-    pub manifest: Manifest,
-    pub staged: NamedTempFile,
-    pub offset: u64,
-}
-
-impl Upload {
-    pub fn append(
-        &mut self,
-        offset: u64,
-        expected: &str,
-        bytes: &[u8],
-    ) -> Result<bool, StatusCode> {
-        let length = (self.manifest.size - self.offset).min(CHUNK as u64);
-        if offset != self.offset || bytes.len() as u64 != length {
-            return Err(StatusCode::CONFLICT);
-        }
-        if blake3::hash(bytes).to_hex().as_str() != expected {
-            return Err(StatusCode::UNPROCESSABLE_ENTITY);
-        }
-        self.staged
-            .write_all(bytes)
-            .map_err(|_| StatusCode::INSUFFICIENT_STORAGE)?;
-        self.offset += length;
-        Ok(self.offset == self.manifest.size)
-    }
-
-    pub fn finish(mut self, destination: &Path) -> Result<(), StatusCode> {
-        let file = self.staged.as_file_mut();
-        file.sync_all()
-            .map_err(|_| StatusCode::INSUFFICIENT_STORAGE)?;
-        if digest(file).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)? != self.manifest.digest {
-            return Err(StatusCode::UNPROCESSABLE_ENTITY);
-        }
-        // The host chooses the entire path. A peer's display name never becomes a path.
-        self.staged
-            .persist_noclobber(destination)
-            .map_err(|e| match e.error.kind() {
-                io::ErrorKind::AlreadyExists => StatusCode::CONFLICT,
-                _ => StatusCode::INSUFFICIENT_STORAGE,
-            })?;
-        Ok(())
     }
 }
 
@@ -191,33 +145,5 @@ mod tests {
         std::fs::write(path, b"new").unwrap();
         assert_eq!(std::fs::read(offer.snapshot.path()).unwrap(), b"old");
         assert_eq!(offer.manifest.digest, blake3::hash(b"old").to_string());
-    }
-
-    #[test]
-    fn reject_corruption_and_preserve_existing_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("result");
-        let hash = blake3::hash(b"abc").to_string();
-        let new_upload = || Upload {
-            manifest: Manifest {
-                name: "abc".into(),
-                size: 3,
-                digest: hash.clone(),
-            },
-            staged: NamedTempFile::new_in(dir.path()).unwrap(),
-            offset: 0,
-        };
-        let mut upload = new_upload();
-        assert!(upload.append(1, &hash, b"abc").is_err());
-        assert!(upload.append(0, &hash, b"bad").is_err());
-        assert!(upload.append(0, &hash, b"abc").unwrap());
-        upload.staged.write_all(b"!").unwrap();
-        assert_eq!(upload.finish(&path), Err(StatusCode::UNPROCESSABLE_ENTITY));
-        assert!(!path.exists());
-        std::fs::write(&path, b"keep").unwrap();
-        let mut upload = new_upload();
-        upload.append(0, &hash, b"abc").unwrap();
-        assert_eq!(upload.finish(&path), Err(StatusCode::CONFLICT));
-        assert_eq!(std::fs::read(path).unwrap(), b"keep");
     }
 }

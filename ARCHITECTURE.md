@@ -46,9 +46,9 @@ The host binds to one private or loopback IPv4 address. The device owner supplie
 
 The host copies one file to a private working directory before advertising its BLAKE3 digest. Later edits to the original cannot mix versions across HTTP range requests. The digest also serves as the strong ETag. This costs an extra local copy and limits the prototype to 1 GiB per file.
 
-The browser uses a worker and bundled WebAssembly to hash files in 4 MiB slices. A download is verified only when the user selects the saved copy and it matches. For uploads, the host approves the metadata first. It checks sequential chunk hashes, rereads the staged file, then publishes it without overwriting the host-selected destination. Peer-supplied names never select a local path.
+The browser uses a worker and bundled WebAssembly to hash files in 4 MiB slices. A download is verified only when the user selects the saved copy and it matches. For uploads, the host approves the metadata first. It checks chunk offsets, lengths and hashes, rereads the staged file, then publishes it without overwriting the host-selected destination. Peer-supplied names never select a local path.
 
-One chunk at a time keeps memory use predictable. A failed upload restarts from zero. Durable checkpoints and reconciliation after a process crash require a later storage milestone.
+One chunk at a time keeps memory use predictable. Section 007 describes how an interrupted upload resumes.
 
 ### 006. Run the trial host inside an Android activity
 
@@ -61,3 +61,11 @@ Android passes a borrowed document descriptor, which Rust duplicates and reads s
 The device owner supplies a password-protected PKCS#12 identity. Android checks the leaf validity period and exact IP address, then passes the leaf and key to rustls in memory. The browser validates trust separately. The invitation travels in a URL fragment that the browser clears on load. Sharing stops when the activity goes into the background. This avoids a background service during the trial and requires the user to keep the app open.
 
 Each approval dialog owns its own response. Dismissing a pending dialog resolves it as declined so a waiting Rust thread cannot consume a decision from a later session. A certificate bundle must contain exactly one private-key entry to avoid selecting a different identity by accident.
+
+### 007. Resume verified uploads at the chosen destination
+
+The host keeps a SQLite sidecar beside each destination and a randomly named staging file in the same private directory. This lets the host publish a verified file without copying a second full payload out of SQLite. An exclusive database lock prevents two sessions from writing the same partial file. The database stores the random transfer ID, display name, size, BLAKE3 digest, expiry and verified chunk hashes. Invitations and session cookies stay in memory.
+
+The host syncs each 4 MiB write before committing its offset and digest. A crash between those steps can cost one extra transmission. Reopening a matching offer requires host approval and a scan of the recorded bytes. This costs a local read but finds damaged chunks and avoids re-sending valid ones. A different name, size or file digest leaves the old job intact. The browser sends only the requested offsets, with the approved transfer ID. Repeated identical chunks are safe while a job is open. Conflicting bytes are rejected.
+
+Final verification rereads the entire file before publishing without replacement. An interrupted final save can retry on the next matching offer, even if no chunks are missing. Cancellation and expiry remove the partial file and clear the database rows. The 24-hour window starts at creation and renews with each newly committed chunk. The host checks at startup, on transfer activity and once a minute while running. A stopped host can clean up only when that destination is opened again. Empty database files may remain.

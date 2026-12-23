@@ -82,8 +82,12 @@ Only the public root certificate goes to the iPad. Verify its SHA-256 fingerprin
 
 With the router's internet connection unplugged and Windows off, repeat the 100 MB round trip on both Android hosts. Save to **On My iPad**, verify both saved files, record device and OS versions and repeat after changing the address. Record the result separately for Windows hosting. See [HANDOFF.md](HANDOFF.md) for current evidence.
 
+## Resume an upload
+
+Keep the same private working directory and receiving path. If the host restarted, use the new invitation and pair again. Select the original file, send it and approve it on the host. DropMesh checks its name, size and BLAKE3 digest and requests only missing or damaged chunks. The host keeps progress for 24 hours after the last new chunk. Leave the `.dropmesh.sqlite3` sidecar and `.part` file together. Cleanup while the host is stopped runs when that destination is reopened.
+
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. Interrupted uploads restart from zero. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery, the Windows GUI and a production security review are still pending.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery, the Windows GUI and a production security review are still pending.
 
 [Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

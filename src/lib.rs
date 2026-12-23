@@ -1,6 +1,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod transfer;
+mod upload;
 
 pub use transfer::Offer;
 
@@ -25,14 +26,14 @@ use axum::{
     routing::{get, post, put},
 };
 use axum_server::tls_rustls::RustlsConfig;
-use tempfile::NamedTempFile;
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt},
     sync::Mutex,
     task::spawn_blocking,
 };
 use tokio_util::io::ReaderStream;
-use transfer::{CHUNK, Manifest, Upload, byte_range};
+use transfer::{CHUNK, Manifest, byte_range};
+use upload::Upload;
 
 pub trait HostUi: Send + Sync + 'static {
     fn ready(&self, origin: &str, invite: &str);
@@ -53,7 +54,7 @@ struct Session {
     connected: AtomicBool,
     offer: Offer,
     destination: PathBuf,
-    upload: Mutex<Option<Upload>>,
+    upload: Arc<Mutex<Upload>>,
 }
 
 fn secret() -> String {
@@ -132,11 +133,15 @@ async fn guard(State(host): State<Host>, req: Request, next: Next) -> Response {
 async fn receive(
     State(host): State<Host>,
     Json(manifest): Json<Manifest>,
-) -> Result<Status, Status> {
+) -> Result<Response, Status> {
     if !manifest.valid() {
         return Err(Status::BAD_REQUEST);
     }
-    let mut slot = host.upload.try_lock().map_err(|_| Status::CONFLICT)?;
+    let mut upload = host
+        .upload
+        .clone()
+        .try_lock_owned()
+        .map_err(|_| Status::CONFLICT)?;
     if host.destination.exists() {
         return Err(Status::CONFLICT);
     }
@@ -145,14 +150,35 @@ async fn receive(
         format!("Receive {:?} ({} bytes)?", manifest.name, manifest.size),
     )
     .await?;
-    let staged = NamedTempFile::new_in(host.destination.parent().unwrap())
-        .map_err(|_| Status::INSUFFICIENT_STORAGE)?;
-    *slot = Some(Upload {
-        manifest,
-        staged,
-        offset: 0,
-    });
-    Ok(Status::ACCEPTED)
+    spawn_blocking(move || {
+        let plan = upload.begin(manifest)?;
+        if plan.missing.is_empty() {
+            host.ui.saved(&host.destination);
+            return Ok(Status::CREATED.into_response());
+        }
+        Ok((Status::ACCEPTED, Json(plan)).into_response())
+    })
+    .await
+    .map_err(|_| Status::INTERNAL_SERVER_ERROR)?
+}
+
+async fn cancel(State(host): State<Host>, headers: HeaderMap) -> Result<Status, Status> {
+    let mut upload = host
+        .upload
+        .clone()
+        .try_lock_owned()
+        .map_err(|_| Status::CONFLICT)?;
+    if let Some(id) = headers.get("x-transfer-id") {
+        if !upload.authorized(id.to_str().map_err(|_| Status::BAD_REQUEST)?) {
+            return Err(Status::FORBIDDEN);
+        }
+    } else {
+        approve(&host, "Discard the previous incomplete upload?".into()).await?;
+    }
+    spawn_blocking(move || upload.clear())
+        .await
+        .map_err(|_| Status::INTERNAL_SERVER_ERROR)??;
+    Ok(Status::NO_CONTENT)
 }
 
 async fn chunk(
@@ -161,25 +187,35 @@ async fn chunk(
     headers: HeaderMap,
     body: Body,
 ) -> Result<Status, Status> {
-    let hash = headers
-        .get("x-blake3")
-        .and_then(|v| v.to_str().ok())
-        .ok_or(Status::BAD_REQUEST)?;
-    let mut slot = host.upload.try_lock().map_err(|_| Status::CONFLICT)?;
-    let mut job = slot.take().ok_or(Status::FORBIDDEN)?;
+    let field = |key: &str| {
+        headers
+            .get(key)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+            .ok_or(Status::BAD_REQUEST)
+    };
+    let hash = field("x-blake3")?;
+    let id = field("x-transfer-id")?;
+    let mut upload = host
+        .upload
+        .clone()
+        .try_lock_owned()
+        .map_err(|_| Status::CONFLICT)?;
+    if !upload.authorized(&id) {
+        return Err(Status::FORBIDDEN);
+    }
     let body = to_bytes(body, CHUNK)
         .await
         .map_err(|_| Status::PAYLOAD_TOO_LARGE)?;
-    if !job.append(offset, hash, &body)? {
-        *slot = Some(job);
-        return Ok(Status::ACCEPTED);
-    }
-    let destination = host.destination.clone();
-    spawn_blocking(move || job.finish(&destination))
-        .await
-        .map_err(|_| Status::INTERNAL_SERVER_ERROR)??;
-    host.ui.saved(&host.destination);
-    Ok(Status::CREATED)
+    spawn_blocking(move || {
+        if !upload.append(&id, offset, &hash, &body)? {
+            return Ok(Status::ACCEPTED);
+        }
+        host.ui.saved(&host.destination);
+        Ok(Status::CREATED)
+    })
+    .await
+    .map_err(|_| Status::INTERNAL_SERVER_ERROR)?
 }
 
 async fn download(State(host): State<Host>, headers: HeaderMap) -> Result<Response, Status> {
@@ -240,7 +276,7 @@ fn app(host: Host) -> Router {
         .route("/blake3.js", get(move || async move { js(include_str!("../node_modules/hash-wasm/dist/blake3.umd.min.js")) }))
         .route("/license", get(|| async { include_str!("../node_modules/hash-wasm/LICENSE") }))
         .route("/join", post(join))
-        .route("/api/offer", get(|State(host): State<Host>| async move { Json(&host.offer.manifest).into_response() }).post(receive))
+        .route("/api/offer", get(|State(host): State<Host>| async move { Json(&host.offer.manifest).into_response() }).post(receive).delete(cancel))
         .route("/api/download", get(download))
         .route("/api/disconnect", post(|State(host): State<Host>| async move {
             host.connected.store(false, Ordering::Release);
@@ -271,6 +307,7 @@ pub async fn serve(
             "Choose a new output file in an existing local directory",
         ));
     }
+    let upload = Arc::new(Mutex::new(Upload::open(destination.clone())?));
     let listener = TcpListener::bind(address)?;
     let origin = format!("https://{}", listener.local_addr()?);
     let host = Arc::new(Session {
@@ -284,7 +321,19 @@ pub async fn serve(
         connected: AtomicBool::new(false),
         offer,
         destination,
-        upload: Mutex::new(None),
+        upload,
+    });
+    let checkpoints = Arc::downgrade(&host.upload);
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            let Some(upload) = checkpoints.upgrade() else {
+                break;
+            };
+            if let Ok(mut store) = upload.try_lock_owned() {
+                let _ = spawn_blocking(move || store.expire()).await;
+            }
+        }
     });
     host.ui.ready(&host.origin, &host.invite);
     axum_server::from_tcp_rustls(listener, tls)?
