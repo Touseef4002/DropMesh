@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync, spawn} from 'node:child_process';
 import {createHash, randomBytes, X509Certificate} from 'node:crypto';
 import {once} from 'node:events';
-import {createReadStream, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import https from 'node:https';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
@@ -16,7 +16,16 @@ const downloaded = join(dir, 'downloaded.bin');
 const source = join(dir, 'lecture.bin');
 const upload = join(dir, 'notes.bin');
 const errors = [];
-let browser, host;
+let browser, host, origin, invite, lines;
+
+async function startHost() {
+  host = spawn(binary, ['127.0.0.1:0', 'cert.pem', 'key.pem', source, output],
+    {cwd: dir, stdio: ['pipe', 'pipe', 'inherit']});
+  lines = createInterface({input: host.stdout})[Symbol.asyncIterator]();
+  origin = (await lines.next()).value.split(' ')[1];
+  invite = (await lines.next()).value;
+  await lines.next();
+}
 
 async function digest(file) {
   const hash = createHash('sha256');
@@ -33,12 +42,7 @@ try {
   const pin = createHash('sha256').update(key).digest('base64');
   writeFileSync(source, randomBytes(100_000_000));
   writeFileSync(upload, randomBytes(100_000_000));
-  host = spawn(binary, ['127.0.0.1:0', 'cert.pem', 'key.pem', source, output],
-    {cwd: dir, stdio: ['pipe', 'pipe', 'inherit']});
-  const lines = createInterface({input: host.stdout})[Symbol.asyncIterator]();
-  const origin = (await lines.next()).value.split(' ')[1];
-  const invite = (await lines.next()).value;
-  await lines.next();
+  await startHost();
   function request(path, headers = {}, trust = ca) {
     return new Promise((resolve, reject) => {
       https.get(origin + path, {ca: trust, headers, agent: false}, response => {
@@ -59,7 +63,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { if (r.url().startsWith('http') && !r.url().startsWith(origin + '/')) errors.push(r.url()); });
   page.on('console', m => {
-    if (m.type() === 'error' && !/status of (401|403|410) /.test(m.text())) errors.push(m.text());
+    if (m.type() === 'error' && !/status of (401|403|410|412) /.test(m.text())) errors.push(m.text());
   });
   await page.goto(origin + '/#' + invite);
   assert.equal(page.url(), origin + '/');
@@ -99,10 +103,71 @@ try {
   assert.match((await lines.next()).value, /Receive .*notes.bin/);
   host.stdin.write('no\n');
   await page.getByText(/^File not accepted/).waitFor();
-  await page.click('#send');
-  assert.match((await lines.next()).value, /Receive .*notes.bin/);
+  async function approveUpload() {
+    await page.click('#send');
+    assert.match((await lines.next()).value, /Receive .*notes.bin/);
+    host.stdin.write('yes\n');
+  }
+  const chunk = 4 * 1024 * 1024;
+  const offsets = [];
+  let interruptAt;
+  await page.context().route('**/api/chunk/*', async route => {
+    const offset = Number(route.request().url().split('/').pop());
+    if (offset === interruptAt) {
+      interruptAt = undefined;
+      return route.abort('failed');
+    }
+    offsets.push(offset);
+    await route.continue();
+  });
+  await approveUpload();
+  await page.click('#pause');
+  await page.getByText(/^Paused\. Resume before/).waitFor();
+  const paused = offsets.length;
+  assert.ok(paused > 0 && paused < 24);
+  assert.ok(!existsSync(output));
+  await approveUpload();
+  await page.click('#cancel');
+  await page.getByText(/^Upload cancelled/).waitFor();
+  assert.equal(offsets[paused], paused * chunk);
+  assert.ok(!readdirSync(dir).some(name => name.endsWith('.part')));
+  console.log('Pause, resume and partial file removal checked');
+
+  offsets.length = 0;
+  interruptAt = 10 * chunk;
+  await approveUpload();
+  await page.getByText(/^Connection lost/).waitFor();
+  assert.deepEqual(offsets, Array.from({length: 10}, (_, i) => i * chunk));
+  assert.ok(!existsSync(output));
+  const stopped = once(host, 'exit');
+  host.kill();
+  await stopped;
+  await startHost();
+  assert.equal((await request('/api/offer', headers)).statusCode, 401);
+  await page.goto(origin + '/#' + invite);
+  await page.press('#invite', 'Enter');
+  await page.waitForSelector('#code:not(:empty)');
+  assert.ok((await lines.next()).value.includes(await page.textContent('#code')));
   host.stdin.write('yes\n');
-  await page.getByText(/^Saved and verified/).waitFor();
+  await page.waitForSelector('#session');
+
+  // Same name and length, different content.
+  const changed = readFileSync(upload);
+  changed[0] ^= 1;
+  writeFileSync(upload, changed);
+  await page.setInputFiles('#source', upload);
+  await approveUpload();
+  await page.getByText(/^File differs/).waitFor();
+  assert.equal(offsets.length, 10);
+  changed[0] ^= 1;
+  writeFileSync(upload, changed);
+  await page.setInputFiles('#source', upload);
+  await approveUpload();
+  await page.getByText(/^Saved and verified/).waitFor({timeout: 60000});
+  assert.deepEqual(offsets, Array.from({length: 24}, (_, i) => i * chunk));
+  const resent = offsets.slice(10).reduce((n, offset) => n + Math.min(chunk, 100_000_000 - offset), 0);
+  assert.equal(resent, 58_056_960);
+  console.log('Forced restart, fresh approval and changed file rejection checked. Resumed with', resent, 'bytes');
   assert.equal(await digest(output), await digest(upload));
   console.log('Decline and 100 MB upload verified');
   const exit = once(host, 'exit');

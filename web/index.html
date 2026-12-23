@@ -30,7 +30,7 @@
         <h2>Receive from host</h2>
         <div class="bar"><div><strong id="name"></strong><small id="size"></small></div>
           <a href="/api/download" download="dropmesh.bin" id="download">Download</a></div>
-        <p>Save <b>dropmesh.bin</b> locally, then select the saved copy to check it on this device.</p>
+        <p>Save <b>dropmesh.bin</b> locally, then select it here to verify it. If your browser can’t resume a download, remove the partial copy in Files and download again.</p>
         <details><summary>Expected BLAKE3 digest</summary><code id="digest"></code></details>
         <label for="verify">Check saved file</label>
         <input type="file" id="verify">
@@ -38,10 +38,15 @@
       </article>
       <article>
         <h2>Send to host</h2>
-        <p>Choose one file up to 1 GiB. The host must approve it before the upload starts.</p>
+        <p>Choose one file up to 1 GiB. The host must approve it. To resume after reconnecting, select the original file.</p>
         <input type="file" id="source" aria-label="File to send">
-        <button id="send" disabled>Send file</button>
+        <div class="bar">
+          <button id="send" disabled>Send file</button>
+          <button id="pause" hidden>Pause</button>
+          <button id="cancel" class="secondary" hidden>Cancel upload</button>
+        </div>
         <progress id="progress" max="100" value="0" aria-label="Upload progress" hidden></progress>
+        <small id="speed"></small>
         <p id="sent" role="status"></p>
       </article>
       </div>

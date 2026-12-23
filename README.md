@@ -35,7 +35,7 @@ cargo test --locked
 node tests/browser.mjs
 ```
 
-The browser test starts a loopback host, generates a disposable certificate and transfers two different 100 MB files. It checks an untrusted connection fails, validates the server using the test certificate in Node and pins its key in an isolated Chrome session. It makes no changes to your trust store. Set `$env:BROWSER = 'msedge'` to use Edge instead. Test files are removed on exit.
+The browser test starts a loopback host, generates a disposable certificate and transfers two different 100 MB files. It also pauses, cancels, interrupts the upload, kills and restarts the host, then checks that only the remaining bytes are sent. It checks an untrusted connection fails, validates the server using the test certificate in Node and pins its key in an isolated Chrome session. It makes no changes to your trust store. Set `$env:BROWSER = 'msedge'` to use Edge instead. Test files are removed on exit.
 
 ## Run a session
 
@@ -83,6 +83,8 @@ Only the public root certificate goes to the iPad. Verify its SHA-256 fingerprin
 With the router's internet connection unplugged and Windows off, repeat the 100 MB round trip on both Android hosts. Save to **On My iPad**, verify both saved files, record device and OS versions and repeat after changing the address. Record the result separately for Windows hosting. See [HANDOFF.md](HANDOFF.md) for current evidence.
 
 ## Resume an upload
+
+Choose **Pause** to stop after the current chunk and see when progress expires. **Resume** checks the file again and requests host approval. **Cancel upload** removes the partial file. If the last chunk was already saved, the completed file stays on the host. When a different file conflicts with a checkpoint, cancel the previous upload and approve its removal on the host before sending the replacement.
 
 Keep the same private working directory and receiving path. If the host restarted, use the new invitation and pair again. Select the original file, send it and approve it on the host. DropMesh checks its name, size and BLAKE3 digest and requests only missing or damaged chunks. The host keeps progress for 24 hours after the last new chunk. Leave the `.dropmesh.sqlite3` sidecar and `.part` file together. Cleanup while the host is stopped runs when that destination is reopened.
 

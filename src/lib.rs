@@ -186,7 +186,7 @@ async fn chunk(
     Path(offset): Path<u64>,
     headers: HeaderMap,
     body: Body,
-) -> Result<Status, Status> {
+) -> Result<Response, Status> {
     let field = |key: &str| {
         headers
             .get(key)
@@ -209,10 +209,14 @@ async fn chunk(
         .map_err(|_| Status::PAYLOAD_TOO_LARGE)?;
     spawn_blocking(move || {
         if !upload.append(&id, offset, &hash, &body)? {
-            return Ok(Status::ACCEPTED);
+            return Ok((
+                Status::ACCEPTED,
+                [("x-expires", upload.expires()?.to_string())],
+            )
+                .into_response());
         }
         host.ui.saved(&host.destination);
-        Ok(Status::CREATED)
+        Ok(Status::CREATED.into_response())
     })
     .await
     .map_err(|_| Status::INTERNAL_SERVER_ERROR)?

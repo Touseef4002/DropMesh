@@ -4,7 +4,7 @@ Updated 2026-12-23 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The shared host and browser worker now support resumable uploads. Next add pause, resume, cancellation, speed and ETA to the browser. Interrupt a 100 MB upload after ten acknowledged chunks, restart the host with the same destination, pair again and measure how many bytes are sent. Rebuild both platforms after the UI changes.
+Browser upload recovery passed on Windows. Finish checking the Windows release build and rebuild the Android APK with the bundled SQLite library, then repeat the interruption trial on real Android and Safari devices.
 
 Build and run the Android host using [README.md](README.md). The local test APK is `target/android/DropMesh-debug.apk`. Keep signing material and device credentials out of Git. The original `DropMesh-PRD.md` is local and untracked. Its sections 5 and 9 define the first feasibility trial.
 
@@ -19,6 +19,7 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 - On an Android 11 x86-64 emulator, selected a certificate and local document with the Android picker. The default OpenSSL 3 bundle failed to import. A disposable compatibility bundle worked. The app displayed an invitation and accepted the matching code through a native dialog.
 - A Windows HTTPS test client used an ADB connection to the emulator. The host served 100,000,000 bytes that matched the original and accepted a different 100,000,000-byte upload after approval. Forced app restart after disconnect preserved the verified upload. Export to Downloads passed readback and an independent SHA-256 comparison.
 - Sending the activity to the background during a pairing dialog rejected the pending request. A new session then passed the two 100 MB transfers again. Cancelling the save picker retained the verified copy. Retrying with an existing name created a numbered copy in Downloads, and both saved files matched the upload.
+- The Windows Chrome trial paused, resumed and cancelled an upload, then interrupted a fresh 100,000,000-byte upload after ten acknowledged 4 MiB chunks. After process termination and restart, the old cookie failed and a same-name, same-size file with changed contents was rejected. The original sent exactly 58,056,960 more bytes across 14 chunks. The saved SHA-256 matched. No acknowledged chunk was retransmitted.
 - On Windows, six Rust tests covering checkpoint recovery, expiry, cancellation and file integrity and Clippy passed. `node tests/browser.mjs` passed in Chrome on loopback with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
 
 ## Open limits

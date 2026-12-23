@@ -176,10 +176,7 @@ impl Upload {
             missing.push(offset);
         }
         drop(file);
-        let expires = self
-            .db
-            .query_row("SELECT expires FROM job", [], |r| r.get(0))
-            .map_err(storage)?;
+        let expires = self.expires()?;
         self.active = Some((id.clone(), manifest));
         if missing.is_empty() {
             self.finish()?;
@@ -189,6 +186,12 @@ impl Upload {
             missing,
             expires,
         })
+    }
+
+    pub fn expires(&self) -> Result<i64, Status> {
+        self.db
+            .query_row("SELECT expires FROM job", [], |r| r.get(0))
+            .map_err(storage)
     }
 
     fn recorded(&self, offset: u64) -> Result<Option<String>, Status> {
