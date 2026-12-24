@@ -158,8 +158,8 @@ send.onclick = async () => {
     }
     if (response.status === 401) throw new Error('Session ended. Pair again and select the original file.');
     if (response.status === 507) throw new Error('Check space and write access on the host, then retry.');
-    if (![201, 202].includes(response.status)) throw new Error(response.status === 409
-      ? 'Destination busy. Check whether the host already saved the file.' : 'File not accepted. Check with the host.');
+    if (![200, 201, 202].includes(response.status)) throw new Error(response.status === 409
+      ? 'Could not confirm this file. Check the saved copy on the host before retrying.' : 'File not accepted. Check with the host.');
     if (response.status === 202) {
       plan = await response.json();
       plan.remaining = plan.missing.reduce((n, offset) => n + Math.min(4194304, file.size - offset), 0);
@@ -182,7 +182,9 @@ send.onclick = async () => {
     plan = null;
     cancel.hidden = progress.hidden = true;
     speed.textContent = '';
-    statusText.textContent = 'Saved and verified on the host. Start a new session to send another file.';
+    statusText.textContent = response.status === 200
+      ? 'Already saved and verified on the host. No file data was resent.'
+      : 'Saved and verified on the host. Start a new session to send another file.';
   } catch (error) {
     speed.textContent = '';
     statusText.textContent = error instanceof TypeError ? 'Connection lost. Reconnect and select the original file.' : error.message;

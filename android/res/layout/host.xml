@@ -32,6 +32,7 @@
             <TextView style="@style/Label" android:text="Verified file in private storage"/>
             <TextView style="@style/Line" android:text="Save a copy to a local folder. DropMesh will read it back before clearing the private copy."/>
             <Button style="@style/Primary" android:id="@+id/save" android:text="Save a copy"/>
+            <Button style="@style/Action" android:id="@+id/reconnect" android:text="Reconnect to confirm upload"/>
             <Button style="@style/Action" android:id="@+id/discard" android:text="Discard private copy"/>
         </LinearLayout>
     </LinearLayout>

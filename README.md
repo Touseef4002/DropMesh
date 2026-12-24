@@ -35,11 +35,11 @@ cargo test --locked
 node tests/browser.mjs
 ```
 
-The browser test starts a loopback host, generates a disposable certificate and transfers two different 100 MB files. It also pauses, cancels, interrupts the upload, kills and restarts the host, then checks that only the remaining bytes are sent. It checks an untrusted connection fails, validates the server using the test certificate in Node and pins its key in an isolated Chrome session. It makes no changes to your trust store. Set `$env:BROWSER = 'msedge'` to use Edge instead. Test files are removed on exit.
+The browser test starts a loopback host, generates a disposable certificate and transfers two different 100 MB files. It also pauses, cancels, interrupts the upload, kills and restarts the host, then checks that only the remaining bytes are sent. It drops the final success response and confirms the saved file both before and after another host restart. It checks an untrusted connection fails, validates the server using the test certificate in Node and pins its key in an isolated Chrome session. It makes no changes to your trust store. Set `$env:BROWSER = 'msedge'` to use Edge instead. Test files are removed on exit.
 
 ## Run a session
 
-Use an existing private folder with enough space for a snapshot and a staged upload. Supply a PEM certificate valid for the host's current private IPv4 address and its matching private key. Replace the example address and paths with your own. The last argument must be a new file.
+Use an existing private folder with enough space for a snapshot and a staged upload. Supply a PEM certificate valid for the host's current private IPv4 address and its matching private key. Replace the example address and paths with your own. For a new upload the last argument must be an unused file path. Reuse the exact path when confirming an earlier save.
 
 ```powershell
 cargo run --locked -- 192.168.1.20:8443 lab/host.pem lab/host.key lab/offer.bin lab/received.bin
@@ -87,6 +87,12 @@ With the router's internet connection unplugged and Windows off, repeat the 100 
 Choose **Pause** to stop after the current chunk and see when progress expires. **Resume** checks the file again and requests host approval. **Cancel upload** removes the partial file. If the last chunk was already saved, the completed file stays on the host. When a different file conflicts with a checkpoint, cancel the previous upload and approve its removal on the host before sending the replacement.
 
 Keep the same private working directory and receiving path. If the host restarted, use the new invitation and pair again. Select the original file, send it and approve it on the host. DropMesh checks its name, size and BLAKE3 digest and requests only missing or damaged chunks. The host keeps progress for 24 hours after the last new chunk. Leave the `.dropmesh.sqlite3` sidecar and `.part` file together. Cleanup while the host is stopped runs when that destination is reopened.
+
+## Check a lost upload confirmation
+
+If the browser loses the connection near 100%, choose **Resume**. If the host stopped, reopen the same destination on Windows. On Android, choose **Reconnect to confirm upload** before exporting or discarding the private copy. Start the session, pair again, select the original file and send it. Approve **Confirm previously saved** on the host.
+
+For 24 hours after a save, DropMesh can use its local receipt to check the original name, size and digest against the saved file. A match shows **Already saved and verified** without sending the contents again. Keep the SQLite sidecar with the saved file. An expired or missing receipt, a changed file or an exported Android copy requires checking the saved file manually.
 
 ## Current limits
 

@@ -60,6 +60,10 @@ public final class HostActivity extends Activity {
         findViewById(R.id.save).setOnClickListener(v -> startActivityForResult(
             new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "dropmesh.bin"), EXPORT));
+        findViewById(R.id.reconnect).setOnClickListener(v -> {
+            findViewById(R.id.setup).setVisibility(View.VISIBLE);
+            status.setText("Start a session and ask the sender to select the original file within 24 hours. The private copy stays here.");
+        });
         findViewById(R.id.discard).setOnClickListener(v -> new AlertDialog.Builder(this)
             .setTitle("Discard the verified copy?").setMessage("This removes the private file from DropMesh.")
             .setNegativeButton("Keep", null).setPositiveButton("Discard", (d, w) ->
@@ -151,6 +155,7 @@ public final class HostActivity extends Activity {
         hosting = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SECURE);
         findViewById(R.id.setup).setVisibility(View.GONE);
+        findViewById(R.id.export).setVisibility(View.GONE);
         findViewById(R.id.session).setVisibility(View.VISIBLE);
         status.setText("Checking certificate and preparing the file…");
         new Thread(() -> host(ip, pass)).start();
@@ -193,7 +198,7 @@ public final class HostActivity extends Activity {
             if (key != null) Arrays.fill(key, (byte)0);
             String result = message;
             runOnUiThread(() -> {
-                if (!isDestroyed()) idle(received.exists() ? "Sharing ended. Save the verified upload." : result);
+                if (!isDestroyed()) idle(received.exists() && result.equals("Sharing ended.") ? "Sharing ended. Save the verified upload." : result);
             });
         }
     }

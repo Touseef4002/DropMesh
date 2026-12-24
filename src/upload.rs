@@ -35,6 +35,12 @@ impl Upload {
     pub fn open(destination: PathBuf) -> io::Result<Self> {
         let mut path = destination.as_os_str().to_owned();
         path.push(".dropmesh.sqlite3");
+        let existing = destination.try_exists()?;
+        if existing && !std::path::Path::new(&path).try_exists()? {
+            return Err(io::Error::other(
+                "Output already exists without a DropMesh receipt",
+            ));
+        }
         let fresh = match File::create_new(&path) {
             Ok(_) => true,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => false,
@@ -57,6 +63,7 @@ impl Upload {
             PRAGMA application_id=0x444d3031;
             CREATE TABLE IF NOT EXISTS job(id TEXT PRIMARY KEY, name TEXT, size INTEGER, digest TEXT, expires INTEGER);
             CREATE TABLE IF NOT EXISTS chunks(offset INTEGER PRIMARY KEY, digest TEXT);
+            CREATE TABLE IF NOT EXISTS receipt(slot INTEGER PRIMARY KEY, id TEXT, name_hash BLOB, size INTEGER, digest TEXT, expires INTEGER);
             COMMIT;").map_err(io::Error::other)?;
         let mut upload = Self {
             db,
@@ -66,6 +73,16 @@ impl Upload {
         upload
             .expire()
             .map_err(|_| io::Error::other("Could not clean up expired upload"))?;
+        if existing {
+            upload.saved_id().map_err(|_| {
+                io::Error::other("Output already exists without a current DropMesh receipt")
+            })?;
+        } else {
+            upload
+                .db
+                .execute("DELETE FROM receipt", [])
+                .map_err(io::Error::other)?;
+        }
         Ok(upload)
     }
 
@@ -79,6 +96,9 @@ impl Upload {
     }
 
     pub fn expire(&mut self) -> Result<(), Status> {
+        self.db
+            .execute("DELETE FROM receipt WHERE expires <= unixepoch()", [])
+            .map_err(storage)?;
         let expired: bool = self
             .db
             .query_row(
@@ -111,6 +131,42 @@ impl Upload {
         tx.execute_batch("DELETE FROM chunks; DELETE FROM job;")
             .map_err(storage)?;
         tx.commit().map_err(storage)
+    }
+
+    fn saved_id(&self) -> Result<String, Status> {
+        let id: String = self
+            .db
+            .query_row(
+                "SELECT id FROM receipt WHERE slot=1 AND expires > unixepoch()",
+                [],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(storage)?
+            .ok_or(Status::CONFLICT)?;
+        if self.part(&id)?.try_exists().map_err(storage)? {
+            return Err(Status::CONFLICT);
+        }
+        Ok(id)
+    }
+
+    pub fn confirm_saved(&mut self, manifest: &Manifest) -> Result<(), Status> {
+        let id = self.saved_id()?;
+        let matches: bool = self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM receipt WHERE id=? AND name_hash=? AND size=? AND digest=?)",
+            params![id, blake3::hash(manifest.name.as_bytes()).as_bytes(), manifest.size as i64, manifest.digest],
+            |r| r.get(0)
+        ).map_err(storage)?;
+        let meta = fs::symlink_metadata(&self.destination).map_err(|_| Status::CONFLICT)?;
+        if !matches || !meta.is_file() || meta.len() != manifest.size {
+            return Err(Status::CONFLICT);
+        }
+        let mut file = File::open(&self.destination).map_err(storage)?;
+        if digest(&mut file).map_err(storage)? != manifest.digest {
+            return Err(Status::CONFLICT);
+        }
+        // A crash after publication can leave the completed job in the checkpoint tables.
+        self.clear()
     }
 
     pub fn authorized(&self, id: &str) -> bool {
@@ -147,6 +203,9 @@ impl Upload {
             }
             _ => {
                 self.clear()?;
+                self.db
+                    .execute("DELETE FROM receipt", [])
+                    .map_err(storage)?;
                 let id = secret();
                 let path = self.part(&id)?;
                 File::create_new(&path).map_err(storage)?;
@@ -270,14 +329,29 @@ impl Upload {
             return Err(Status::UNPROCESSABLE_ENTITY);
         }
         drop(file);
+        // Commit before the rename. A receipt is usable only once the staging path is gone.
+        self.db
+            .execute(
+                "INSERT OR REPLACE INTO receipt VALUES (1, ?, ?, ?, ?, unixepoch()+86400)",
+                params![
+                    id,
+                    blake3::hash(manifest.name.as_bytes()).as_bytes(),
+                    manifest.size as i64,
+                    manifest.digest
+                ],
+            )
+            .map_err(storage)?;
         let mut staged = TempPath::try_from_path(path).map_err(storage)?;
         staged.disable_cleanup(true);
-        staged
-            .persist_noclobber(&self.destination)
-            .map_err(|e| match e.error.kind() {
+        if let Err(e) = staged.persist_noclobber(&self.destination) {
+            self.db
+                .execute("DELETE FROM receipt", [])
+                .map_err(storage)?;
+            return Err(match e.error.kind() {
                 io::ErrorKind::AlreadyExists => Status::CONFLICT,
                 _ => Status::INSUFFICIENT_STORAGE,
-            })?;
+            });
+        }
         self.clear()
     }
 }
@@ -390,6 +464,64 @@ mod tests {
         fs::remove_file(&path).unwrap();
         let mut job = Upload::open(path.clone()).unwrap();
         assert!(job.begin(manifest(b"abc")).unwrap().missing.is_empty());
+        assert_eq!(fs::read(path).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn receipt_requires_the_original_offer_and_intact_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("result");
+        let mut job = Upload::open(path.clone()).unwrap();
+        let id = job.begin(manifest(b"abc")).unwrap().id;
+        assert!(job.append(&id, 0, &hash(b"abc"), b"abc").unwrap());
+        assert!(!job.authorized(&id));
+        job.confirm_saved(&manifest(b"abc")).unwrap();
+        drop(job);
+        let mut job = Upload::open(path.clone()).unwrap();
+        job.confirm_saved(&manifest(b"abc")).unwrap();
+        let mut other = manifest(b"abc");
+        other.name = "other.bin".into();
+        assert_eq!(job.confirm_saved(&other), Err(Status::CONFLICT));
+        assert_eq!(job.confirm_saved(&manifest(b"def")), Err(Status::CONFLICT));
+        fs::write(&path, b"def").unwrap();
+        assert_eq!(job.confirm_saved(&manifest(b"abc")), Err(Status::CONFLICT));
+        assert_eq!(job.confirm_saved(&manifest(b"def")), Err(Status::CONFLICT));
+        job.db.execute("UPDATE receipt SET expires=0", []).unwrap();
+        drop(job);
+        assert!(Upload::open(path.clone()).is_err());
+        assert_eq!(fs::read(path).unwrap(), b"def");
+    }
+
+    #[test]
+    fn receipt_needs_publication_even_after_a_crash() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("result");
+        fs::write(&path, b"abc").unwrap();
+        assert!(Upload::open(path.clone()).is_err());
+        fs::remove_file(&path).unwrap();
+        let mut job = Upload::open(path.clone()).unwrap();
+        let id = job.begin(manifest(b"abc")).unwrap().id;
+        let part = job.part(&id).unwrap();
+        fs::write(&part, b"abc").unwrap();
+        job.db
+            .execute(
+                "INSERT INTO receipt VALUES (1,?,?,3,?,unixepoch()+86400)",
+                params![id, blake3::hash(b"notes.bin").as_bytes(), hash(b"abc")],
+            )
+            .unwrap();
+        drop(job);
+        fs::write(&path, b"abc").unwrap();
+        assert!(Upload::open(path.clone()).is_err());
+        fs::remove_file(&path).unwrap();
+        fs::rename(part, &path).unwrap();
+        let mut job = Upload::open(path.clone()).unwrap();
+        job.confirm_saved(&manifest(b"abc")).unwrap();
+        assert_eq!(
+            job.db
+                .query_row("SELECT COUNT(*) FROM job", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
         assert_eq!(fs::read(path).unwrap(), b"abc");
     }
 }

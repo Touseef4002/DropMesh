@@ -1,10 +1,12 @@
 # DropMesh handoff
 
-Updated 2026-12-23 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
+Updated 2026-12-25 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
 
 ## Where to resume
 
-The Windows executable (`target/release/dropmesh.exe`) and Android debug APK include resumable uploads. Next repeat the interruption trial on real Android hosts and iPad Safari. Pause near 40%, stop the host, restart with the same receiving path and pair again. Reselect the original file within 24 hours, approve the offer and confirm the saved copy. Also try a different file with the same name and size. Check that the original checkpoint survives a rejected replacement.
+The Windows executable (`target/release/dropmesh.exe`) and Android debug APK include resumable uploads and lost confirmation recovery. Next repeat the interruption trial on real Android hosts and iPad Safari. Pause near 40%, stop the host, restart with the same receiving path and pair again. Reselect the original file within 24 hours, approve the offer and confirm the saved copy. Also try a different file with the same name and size. Check that the original checkpoint survives a rejected replacement.
+
+For the final response test, disconnect the sender just as the host reports a verified save. Keep the verified Android copy in private storage. Use **Reconnect to confirm upload**, start the session and pair again. Reselect the original file and approve confirmation. Expect **Already saved and verified** with no more chunk requests. Then export normally.
 
 Build and run the Android host using [README.md](README.md). The local test APK is `target/android/DropMesh-debug.apk`. Keep signing material and device credentials out of Git. The original `DropMesh-PRD.md` is local and untracked. Its sections 5 and 9 define the first feasibility trial.
 
@@ -16,15 +18,16 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 ## Verified on the development machine
 
 - The Android trial APK targets SDK 37 with minimum 26. It contains ARM64 and x86-64 libraries built with NDK r27c. APK signature and 16 KiB ZIP alignment checks passed.
-- All six Rust tests ran on Android 11 x86-64 via ADB, including the SQLite restart, integrity and cleanup tests. The rebuilt APK installed and its host activity launched on a disposable emulator. A full browser restart trial against the Android APK is still pending.
+- All eight Rust tests ran on Android 11 x86-64 via ADB, including the SQLite restart, integrity and cleanup tests. The rebuilt APK installed and its host activity launched on a disposable emulator. A full browser restart trial against the Android APK is still pending.
 - In the earlier Android 11 x86-64 emulator trial, selected a certificate and local document with the Android picker. The default OpenSSL 3 bundle failed to import. A disposable compatibility bundle worked. The app displayed an invitation and accepted the matching code through a native dialog.
 - A Windows HTTPS test client used an ADB connection to the emulator. The host served 100,000,000 bytes that matched the original and accepted a different 100,000,000-byte upload after approval. Forced app restart after disconnect preserved the verified upload. Export to Downloads passed readback and an independent SHA-256 comparison.
 - Sending the activity to the background during a pairing dialog rejected the pending request. A new session then passed the two 100 MB transfers again. Cancelling the save picker retained the verified copy. Retrying with an existing name created a numbered copy in Downloads, and both saved files matched the upload.
 - The Windows Chrome trial paused, resumed and cancelled an upload, then interrupted a fresh 100,000,000-byte upload after ten acknowledged 4 MiB chunks. After process termination and restart, the old cookie failed and a same-name, same-size file with changed contents was rejected. The original sent exactly 58,056,960 more bytes across 14 chunks. The saved SHA-256 matched. No acknowledged chunk was retransmitted.
-- On Windows, all six Rust tests, formatting and Clippy passed. The Chrome loopback test in `tests/browser.mjs` passed against both debug and release executables with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
+- The same Chrome trial delivered the final chunk but withheld the 201 response from the browser. Reoffering the file confirmed the existing save twice, both immediately and after another forced host restart. Across both interruptions only 24 chunks reached the host. Rust tests also cover expiry, tampered output, a mismatched offer and interruption on either side of publication.
+- On Windows, all eight Rust tests, formatting and Clippy passed. The Chrome loopback test in `tests/browser.mjs` passed against both debug and release executables with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
 
 ## Open limits
 
-No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. A lost response after final publication still requires checking the host for the saved file. Receipt reconciliation, the installed peer client, Windows GUI and discovery are pending.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. Persistent transfer history, the installed peer client, Windows GUI and discovery are pending.
 
 Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.

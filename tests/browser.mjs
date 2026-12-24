@@ -63,7 +63,7 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => { if (r.url().startsWith('http') && !r.url().startsWith(origin + '/')) errors.push(r.url()); });
   page.on('console', m => {
-    if (m.type() === 'error' && !/status of (401|403|410|412) /.test(m.text())) errors.push(m.text());
+    if (m.type() === 'error' && !/status of (401|403|409|410|412) /.test(m.text())) errors.push(m.text());
   });
   await page.goto(origin + '/#' + invite);
   assert.equal(page.url(), origin + '/');
@@ -110,7 +110,7 @@ try {
   }
   const chunk = 4 * 1024 * 1024;
   const offsets = [];
-  let interruptAt;
+  let interruptAt, loseFinalReply = false;
   await page.context().route('**/api/chunk/*', async route => {
     const offset = Number(route.request().url().split('/').pop());
     if (offset === interruptAt) {
@@ -118,6 +118,23 @@ try {
       return route.abort('failed');
     }
     offsets.push(offset);
+    if (loseFinalReply && offset === 23 * chunk) {
+      // Deliver the last PUT with the browser's cookie, then drop only the response.
+      const request = route.request();
+      const headers = await request.allHeaders();
+      const status = await new Promise((resolve, reject) => {
+        https.request(request.url(), {
+          method: 'PUT', ca, agent: false,
+          headers: {origin, cookie: headers.cookie, 'x-blake3': headers['x-blake3'],
+            'x-transfer-id': headers['x-transfer-id']}
+        }, res => {
+          res.resume();
+          resolve(res.statusCode);
+        }).on('error', reject).end(request.postDataBuffer());
+      });
+      assert.equal(status, 201);
+      return route.abort('failed');
+    }
     await route.continue();
   });
   await approveUpload();
@@ -139,17 +156,20 @@ try {
   await page.getByText(/^Connection lost/).waitFor();
   assert.deepEqual(offsets, Array.from({length: 10}, (_, i) => i * chunk));
   assert.ok(!existsSync(output));
-  const stopped = once(host, 'exit');
-  host.kill();
-  await stopped;
-  await startHost();
-  assert.equal((await request('/api/offer', headers)).statusCode, 401);
-  await page.goto(origin + '/#' + invite);
-  await page.press('#invite', 'Enter');
-  await page.waitForSelector('#code:not(:empty)');
-  assert.ok((await lines.next()).value.includes(await page.textContent('#code')));
-  host.stdin.write('yes\n');
-  await page.waitForSelector('#session');
+  async function restartAndPair() {
+    const stopped = once(host, 'exit');
+    host.kill();
+    await stopped;
+    await startHost();
+    assert.equal((await request('/api/offer', headers)).statusCode, 401);
+    await page.goto(origin + '/#' + invite);
+    await page.press('#invite', 'Enter');
+    await page.waitForSelector('#code:not(:empty)');
+    assert.ok((await lines.next()).value.includes(await page.textContent('#code')));
+    host.stdin.write('yes\n');
+    await page.waitForSelector('#session');
+  }
+  await restartAndPair();
 
   // Same name and length, different content.
   const changed = readFileSync(upload);
@@ -162,8 +182,22 @@ try {
   changed[0] ^= 1;
   writeFileSync(upload, changed);
   await page.setInputFiles('#source', upload);
+  loseFinalReply = true;
   await approveUpload();
-  await page.getByText(/^Saved and verified/).waitFor({timeout: 60000});
+  await page.getByText(/^Connection lost/).waitFor({timeout: 60000});
+  assert.match((await lines.next()).value, /Saved and verified/);
+  async function confirmUpload() {
+    await page.click('#send');
+    assert.match((await lines.next()).value, /Confirm previously saved .*notes.bin/);
+    host.stdin.write('yes\n');
+  }
+  await confirmUpload();
+  await page.getByText(/^Already saved and verified/).waitFor();
+  await restartAndPair();
+  await page.setInputFiles('#source', upload);
+  await confirmUpload();
+  await page.getByText(/^Already saved and verified/).waitFor();
+  console.log('Lost final acknowledgement recovered in-session and after host restart');
   assert.deepEqual(offsets, Array.from({length: 24}, (_, i) => i * chunk));
   const resent = offsets.slice(10).reduce((n, offset) => n + Math.min(chunk, 100_000_000 - offset), 0);
   assert.equal(resent, 58_056_960);

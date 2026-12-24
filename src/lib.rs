@@ -142,15 +142,25 @@ async fn receive(
         .clone()
         .try_lock_owned()
         .map_err(|_| Status::CONFLICT)?;
-    if host.destination.exists() {
-        return Err(Status::CONFLICT);
-    }
+    let confirm = host
+        .destination
+        .try_exists()
+        .map_err(|_| Status::INTERNAL_SERVER_ERROR)?;
+    let action = if confirm {
+        "Confirm previously saved"
+    } else {
+        "Receive"
+    };
     approve(
         &host,
-        format!("Receive {:?} ({} bytes)?", manifest.name, manifest.size),
+        format!("{action} {:?} ({} bytes)?", manifest.name, manifest.size),
     )
     .await?;
     spawn_blocking(move || {
+        if confirm {
+            upload.confirm_saved(&manifest)?;
+            return Ok(Status::OK.into_response());
+        }
         let plan = upload.begin(manifest)?;
         if plan.missing.is_empty() {
             host.ui.saved(&host.destination);
@@ -168,6 +178,13 @@ async fn cancel(State(host): State<Host>, headers: HeaderMap) -> Result<Status, 
         .clone()
         .try_lock_owned()
         .map_err(|_| Status::CONFLICT)?;
+    if host
+        .destination
+        .try_exists()
+        .map_err(|_| Status::INTERNAL_SERVER_ERROR)?
+    {
+        return Err(Status::CONFLICT);
+    }
     if let Some(id) = headers.get("x-transfer-id") {
         if !upload.authorized(id.to_str().map_err(|_| Status::BAD_REQUEST)?) {
             return Err(Status::FORBIDDEN);
@@ -306,7 +323,7 @@ pub async fn serve(
             "Use a private or loopback IPv4 address and a non-default port",
         ));
     }
-    if destination.try_exists()? || !destination.parent().is_some_and(|dir| dir.is_dir()) {
+    if !destination.parent().is_some_and(|dir| dir.is_dir()) {
         return Err(io::Error::other(
             "Choose a new output file in an existing local directory",
         ));
