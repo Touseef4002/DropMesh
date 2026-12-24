@@ -10,7 +10,6 @@ use axum_server::{Handle, tls_rustls::RustlsConfig};
 use jni::{
     JNIEnv, JavaVM,
     objects::{GlobalRef, JByteArray, JObject, JString, JValue},
-    sys::jint,
 };
 
 use crate::{HostUi, Offer, serve};
@@ -76,14 +75,14 @@ pub extern "system" fn Java_app_dropmesh_HostActivity_runHost(
     address: JString,
     directory: JString,
     name: JString,
-    fd: jint,
+    descriptor: JObject,
     cert: JByteArray,
     key: JByteArray,
 ) {
     let run = || -> Result<(), Box<dyn std::error::Error>> {
         let ui = Android {
             vm: env.get_java_vm()?,
-            activity: env.new_global_ref(activity)?,
+            activity: env.new_global_ref(&activity)?,
         };
         let address: String = env.get_string(&address)?.into();
         let directory = PathBuf::from(String::from(env.get_string(&directory)?));
@@ -91,8 +90,18 @@ pub extern "system" fn Java_app_dropmesh_HostActivity_runHost(
         let cert = env.convert_byte_array(cert)?;
         let key = env.convert_byte_array(key)?;
         // Java holds its ParcelFileDescriptor open for this entire call.
+        let fd = env.call_method(&descriptor, "getFd", "()I", &[])?.i()?;
         let source = unsafe { BorrowedFd::borrow_raw(fd) }.try_clone_to_owned()?;
         let offer = Offer::from_reader(File::from(source), name, &directory)?;
+        env.call_method(
+            &activity,
+            "verifySource",
+            "(Landroid/os/ParcelFileDescriptor;J)V",
+            &[
+                JValue::Object(&descriptor),
+                JValue::Long(offer.manifest.size as i64),
+            ],
+        )?;
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .enable_all()
@@ -118,7 +127,9 @@ pub extern "system" fn Java_app_dropmesh_HostActivity_runHost(
         ACTIVE.lock().unwrap().take();
         Ok(result?)
     };
-    if let Err(error) = run() {
+    if let Err(error) = run()
+        && !env.exception_check().unwrap_or(true)
+    {
         let _ = env.throw_new("java/io/IOException", error.to_string());
     }
 }

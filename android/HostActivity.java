@@ -27,8 +27,8 @@ import java.util.concurrent.CompletableFuture;
 public final class HostActivity extends Activity {
     static { System.loadLibrary("dropmesh"); }
 
-    private native void runHost(String address, String directory, String name,
-                                int fd, byte[] certificate, byte[] key) throws IOException;
+    native void runHost(String address, String directory, String name,
+                                ParcelFileDescriptor source, byte[] certificate, byte[] key) throws IOException;
     private native void stopHost();
 
     private static final int IDENTITY = 1, OFFER = 2, EXPORT = 3, LAN = 4;
@@ -38,6 +38,7 @@ public final class HostActivity extends Activity {
     private ImageView qr;
     private Uri identity, offer;
     private String fileName;
+    long offerSize = -1;
     private File received;
     private volatile boolean hosting;
     private boolean exporting;
@@ -117,12 +118,16 @@ public final class HostActivity extends Activity {
             new Thread(() -> export(uri)).start();
             return;
         }
-        try (Cursor cursor = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            String name = cursor != null && cursor.moveToFirst() ? cursor.getString(0) : null;
+        try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            boolean row = cursor != null && cursor.moveToFirst();
+            int label = row ? cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME) : -1;
+            String name = label < 0 ? null : cursor.getString(label);
             if (request == IDENTITY) {
                 identity = uri;
                 ((Button)findViewById(R.id.identity)).setText(name == null ? "Certificate selected" : name);
             } else if (request == OFFER) {
+                int size = row ? cursor.getColumnIndex(OpenableColumns.SIZE) : -1;
+                offerSize = size < 0 || cursor.isNull(size) ? -1 : cursor.getLong(size);
                 offer = uri;
                 fileName = name == null ? "offer.bin" : name;
                 ((Button)findViewById(R.id.offer)).setText(fileName);
@@ -149,6 +154,14 @@ public final class HostActivity extends Activity {
             requestPermissions(new String[]{ACCESS}, LAN);
             return;
         }
+        if (offerSize > 1024L * 1024 * 1024) {
+            status.setText("Choose a file up to 1 GiB.");
+            return;
+        }
+        if (offerSize > getNoBackupFilesDir().getUsableSpace()) {
+            status.setText("Free space for a temporary copy of " + offerSize + " bytes, then retry.");
+            return;
+        }
         char[] pass = new char[password.length()];
         password.getText().getChars(0, pass.length, pass, 0);
         password.setText("");
@@ -157,7 +170,8 @@ public final class HostActivity extends Activity {
         findViewById(R.id.setup).setVisibility(View.GONE);
         findViewById(R.id.export).setVisibility(View.GONE);
         findViewById(R.id.session).setVisibility(View.VISIBLE);
-        status.setText("Checking certificate and preparing the file…");
+        status.setText(offerSize < 0 ? "Size unknown. Preparing a temporary copy up to 1 GiB…"
+            : "Checking certificate and preparing the file…");
         new Thread(() -> host(ip, pass)).start();
     }
 
@@ -188,10 +202,11 @@ public final class HostActivity extends Activity {
             if (key == null) throw new GeneralSecurityException();
             try (ParcelFileDescriptor source = getContentResolver().openFileDescriptor(offer, "r")) {
                 if (source == null) throw new IOException();
-                if (hosting) runHost(ip + ":8443", received.getParent(), fileName, source.getFd(), cert.getEncoded(), key);
+                if (hosting) runHost(ip + ":8443", received.getParent(), fileName, source, cert.getEncoded(), key);
             }
         } catch (Exception e) {
-            message = key == null ? "Check the .p12 password, expiry and matching IP address."
+            message = key != null && e instanceof EOFException ? "The document stream failed or changed. Save a local copy and select it again."
+                : key == null ? "Check the .p12 password, expiry and matching IP address."
                 : "Cannot host. Check the address, port 8443, file access, 1 GiB limit and free space.";
         } finally {
             Arrays.fill(pass, '\0');
@@ -201,6 +216,16 @@ public final class HostActivity extends Activity {
                 if (!isDestroyed()) idle(received.exists() && result.equals("Sharing ended.") ? "Sharing ended. Save the verified upload." : result);
             });
         }
+    }
+
+    // A reliable Android pipe can report a producer error separately from EOF on its data descriptor.
+    private void verifySource(ParcelFileDescriptor source, long bytes) throws EOFException {
+        try {
+            source.checkError();
+        } catch (IOException error) {
+            throw new EOFException("Document provider failed while streaming");
+        }
+        if (offerSize >= 0 && bytes != offerSize) throw new EOFException("Document size changed");
     }
 
     // Called from Rust worker threads. Only the approval waits for a user decision.

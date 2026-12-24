@@ -91,3 +91,9 @@ An offered file is needed only while the host is running. An ordinary named temp
 Download requests share the snapshot handle. Each reads at an explicit offset in blocks of up to 256 KiB, so simultaneous range requests cannot move one another’s cursor. A slow client requests more data only as its response drains. The server propagates read failures and unexpected EOF.
 
 An interrupted upload still needs a named file to resume. The host commits its random staging ID to SQLite before creating the partial file. A failed database insert leaves no file. A failed file creation rolls back the job entry. An interrupted setup with a missing file follows the existing empty checkpoint recovery path.
+
+### 011. Check the Android document stream before inviting a peer
+
+Android document providers can supply a pipe with no length or seek support. Reading the raw data descriptor alone can turn a failed producer into an apparently valid short file. The activity now keeps the provider’s ParcelFileDescriptor and optional declared size. Rust duplicates the data descriptor and reads it sequentially into the private snapshot. Before starting HTTPS it calls back into Java to check the pipe’s error channel and compare the observed count with any declared length. A provider failure stops the session and asks the owner to select a local copy.
+
+Known sizes allow an early free-space check. The streaming limit still applies if the provider omits or understates the length. Treating every unknown size as an error would exclude valid streams. If a provider silently truncates a stream and supplies neither a length nor an error, the receiver can verify only the bytes the provider returned.

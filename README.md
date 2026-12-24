@@ -24,6 +24,12 @@ To check interruption handling, press Home while a pairing dialog is open. The p
 
 The Android 11 emulator rejected a default OpenSSL 3 PKCS#12 bundle. The test used a disposable compatibility bundle with `-keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1 -iter 100000`. These are legacy settings for short-lived test identities only. Prefer the default format wherever supported. Delete the trial bundle after testing.
 
+### Test Android document streams
+
+The app prepares a temporary copy before showing the invitation. It checks available space for known sizes and enforces the 1 GiB cap while reading. If the document changes size or its provider reports an error, save a local copy and select it again. A provider that ends silently without declaring a length cannot be checked for truncation.
+
+With OpenSSL and ADB on the path, install the matching debug APK on a dedicated emulator and run `./tests/android/streams.ps1 -Serial emulator-5554` using its actual serial. The script builds a separate instrumentation APK with a disposable test certificate. It exercises the installed host with known and unknown lengths, an early end and a provider error. It does not change the system trust store.
+
 ## Run the automated trial
 
 Use Rust stable with a working native C toolchain, Node.js 22 or later, OpenSSL 3 and Chrome. From the project root run these commands in PowerShell.
