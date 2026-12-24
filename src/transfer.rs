@@ -5,7 +5,6 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 pub const CHUNK: usize = 4 * 1024 * 1024;
 const LIMIT: u64 = 1024 * 1024 * 1024;
@@ -40,7 +39,7 @@ pub(crate) fn digest(file: &mut File) -> io::Result<String> {
 
 pub struct Offer {
     pub manifest: Manifest,
-    pub snapshot: NamedTempFile,
+    snapshot: File,
 }
 
 impl Offer {
@@ -62,7 +61,7 @@ impl Offer {
         directory: &Path,
     ) -> io::Result<Self> {
         // Android document providers may stream without a known length or seek support.
-        let mut snapshot = NamedTempFile::new_in(directory)?;
+        let mut snapshot = tempfile::tempfile_in(directory)?;
         let size = io::copy(&mut input.take(LIMIT + 1), &mut snapshot)?;
         if size > LIMIT {
             return Err(io::Error::other("File exceeds 1 GiB"));
@@ -70,12 +69,26 @@ impl Offer {
         let manifest = Manifest {
             name,
             size,
-            digest: digest(snapshot.as_file_mut())?,
+            digest: digest(&mut snapshot)?,
         };
         if !manifest.valid() {
             return Err(io::Error::other("Invalid offer name or size"));
         }
         Ok(Self { manifest, snapshot })
+    }
+
+    // Concurrent range requests share the anonymous file, never a seek cursor.
+    pub(crate) fn read_at(&self, offset: u64, remaining: u64) -> io::Result<Vec<u8>> {
+        let mut bytes = vec![0; remaining.min(256 * 1024) as usize];
+        #[cfg(unix)]
+        let n = std::os::unix::fs::FileExt::read_at(&self.snapshot, &mut bytes, offset)?;
+        #[cfg(windows)]
+        let n = std::os::windows::fs::FileExt::seek_read(&self.snapshot, &mut bytes, offset)?;
+        if n == 0 && remaining != 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        bytes.truncate(n);
+        Ok(bytes)
     }
 }
 
@@ -143,7 +156,7 @@ mod tests {
         std::fs::write(&path, b"old").unwrap();
         let offer = Offer::prepare(&path, dir.path()).unwrap();
         std::fs::write(path, b"new").unwrap();
-        assert_eq!(std::fs::read(offer.snapshot.path()).unwrap(), b"old");
+        assert_eq!(offer.read_at(0, 3).unwrap(), b"old");
         assert_eq!(offer.manifest.digest, blake3::hash(b"old").to_string());
     }
 }

@@ -26,12 +26,8 @@ use axum::{
     routing::{get, post, put},
 };
 use axum_server::tls_rustls::RustlsConfig;
-use tokio::{
-    io::{AsyncReadExt, AsyncSeekExt},
-    sync::Mutex,
-    task::spawn_blocking,
-};
-use tokio_util::io::ReaderStream;
+use futures_util::stream::try_unfold;
+use tokio::{sync::Mutex, task::spawn_blocking};
 use transfer::{CHUNK, Manifest, byte_range};
 use upload::Upload;
 
@@ -271,18 +267,21 @@ async fn download(State(host): State<Host>, headers: HeaderMap) -> Result<Respon
     } else {
         (0, size)
     };
-    let mut file = tokio::fs::File::from_std(
-        offer
-            .snapshot
-            .reopen()
-            .map_err(|_| Status::INTERNAL_SERVER_ERROR)?,
-    );
-    file.seek(io::SeekFrom::Start(offset))
-        .await
-        .map_err(|_| Status::INTERNAL_SERVER_ERROR)?;
+    let stream = try_unfold((host, offset, length), |(host, offset, left)| async move {
+        if left == 0 {
+            return Ok::<_, io::Error>(None);
+        }
+        let (host, bytes) = spawn_blocking(move || {
+            let bytes = host.offer.read_at(offset, left)?;
+            Ok::<_, io::Error>((host, bytes))
+        })
+        .await??;
+        let n = bytes.len() as u64;
+        Ok(Some((bytes, (host, offset + n, left - n))))
+    });
     Ok(response
         .header(header::CONTENT_LENGTH, length)
-        .body(Body::from_stream(ReaderStream::new(file.take(length))))
+        .body(Body::from_stream(stream))
         .unwrap())
 }
 

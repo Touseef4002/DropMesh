@@ -13,7 +13,7 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 1. Install on the Android phone and tablet. Record the OS, network permission outcome, local address, certificate format and Safari trust setup. Test permission denial and recovery on Android 17.
 2. With the router offline and Windows off, run a 100 MB transfer in both directions between each Android host and iPad Safari. Scan the QR code, check the six digits, use local storage and compare saved copies. Test manual entry separately.
 3. Retest after an address change, certificate mismatch and multicast suppression. Record Windows hosting separately. The full release matrix covers 12 directions and 18 combinations of host and direction.
-4. Next engineering work includes cleanup of abandoned staging files and testing non-seekable document providers. Preserve verified private files until export succeeds or the owner explicitly discards them.
+4. Next engineering work is testing Android document providers with unknown sizes and non-seekable streams, including failures partway through a read. Preserve verified private files until export succeeds or the owner explicitly discards them.
 
 ## Verified on the development machine
 
@@ -24,7 +24,8 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 - Sending the activity to the background during a pairing dialog rejected the pending request. A new session then passed the two 100 MB transfers again. Cancelling the save picker retained the verified copy. Retrying with an existing name created a numbered copy in Downloads, and both saved files matched the upload.
 - The Windows Chrome trial paused, resumed and cancelled an upload, then interrupted a fresh 100,000,000-byte upload after ten acknowledged 4 MiB chunks. After process termination and restart, the old cookie failed and a same-name, same-size file with changed contents was rejected. The original sent exactly 58,056,960 more bytes across 14 chunks. The saved SHA-256 matched. No acknowledged chunk was retransmitted.
 - The same Chrome trial delivered the final chunk but withheld the 201 response from the browser. Reoffering the file confirmed the existing save twice, both immediately and after another forced host restart. Across both interruptions only 24 chunks reached the host. Rust tests also cover expiry, tampered output, a mismatched offer and interruption on either side of publication.
-- On Windows, all eight Rust tests, formatting and Clippy passed. The Chrome loopback test in `tests/browser.mjs` passed against both debug and release executables with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
+- On Windows, all nine Rust tests, formatting and Clippy passed. The Chrome loopback test in `tests/browser.mjs` passed against both debug and release executables with two 100 MB files. It checked QR fragment handling, pairing, offer rejection, range responses, mismatch detection, verification and disconnect. The test pins a disposable certificate in Chrome.
+- Offer snapshots now use OS cleanup. The Windows test checks four concurrent byte ranges and checks for leaked snapshots after both forced restarts. A failed checkpoint creation leaves no partial file. Older untracked temporary files cannot safely be identified by name alone.
 
 ## Open limits
 

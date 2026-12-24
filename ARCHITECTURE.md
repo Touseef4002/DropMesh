@@ -83,3 +83,11 @@ A dropped HTTPS response can leave the sender uncertain even though the host has
 The host verifies the staged file and commits the receipt before publishing without replacement. Checking the receipt requires an absent staging path and a regular destination file. If the host stops before publication, ordinary checkpoint recovery can still finish the save. If it stops after publication, the next approved check can reconcile the receipt and clear leftover checkpoint rows. A failed publish invalidates the receipt. Expiry never deletes a completed file.
 
 A sender can repeat the offer after pairing. The host asks separately for permission to confirm an existing file, checks the offer against the receipt and rereads the saved bytes. A match returns HTTP 200 without a new upload or another save event. A mismatch leaves the destination untouched. This costs a local read on each retry. Android can reopen a session for confirmation while the verified private file is pending export. Export and discard remain unavailable while sharing. Once the private file is gone, DropMesh cannot verify a copy in an external document provider through this route.
+
+### 010. Give offer snapshots and upload checkpoints different lifetimes
+
+An offered file is needed only while the host is running. An ordinary named temporary file can survive forced process termination because its destructor never runs. DropMesh now opens an anonymous temporary file in the private working directory. Android unlinks the name immediately and Windows requests deletion on final handle close. The OS can therefore reclaim the snapshot after a crash without a directory sweep that could delete another session’s files.
+
+Download requests share the snapshot handle. Each reads at an explicit offset in blocks of up to 256 KiB, so simultaneous range requests cannot move one another’s cursor. A slow client requests more data only as its response drains. The server propagates read failures and unexpected EOF.
+
+An interrupted upload still needs a named file to resume. The host commits its random staging ID to SQLite before creating the partial file. A failed database insert leaves no file. A failed file creation rolls back the job entry. An interrupted setup with a missing file follows the existing empty checkpoint recovery path.

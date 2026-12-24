@@ -11,12 +11,12 @@ crate-type = ["rlib", "cdylib"]
 axum = "0.8"
 axum-server = { version = "0.9", features = ["tls-rustls-ring"] }
 blake3 = "1"
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util", "sync", "signal"] }
-tokio-util = { version = "0.7", features = ["io"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "signal"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"

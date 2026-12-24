@@ -4,6 +4,7 @@ import {createHash, randomBytes, X509Certificate} from 'node:crypto';
 import {once} from 'node:events';
 import {createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import https from 'node:https';
+import {buffer} from 'node:stream/consumers';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {createInterface} from 'node:readline';
@@ -79,6 +80,18 @@ try {
   const [cookie] = await page.context().cookies();
   assert.ok(cookie.secure && cookie.httpOnly && cookie.sameSite === 'Strict');
   const headers = {Cookie: cookie.name + '=' + cookie.value};
+  await Promise.all([0, 1_234_567, 44_444_444, 98_000_000].map(async start => {
+    const end = start + 1_000_000;
+    const response = await new Promise((resolve, reject) => {
+      https.get(origin + '/api/download', {
+        ca, headers: {...headers, Range: 'bytes=' + start + '-' + (end - 1)}
+      }, resolve).on('error', reject);
+    });
+    assert.equal(response.statusCode, 206);
+    const expected = await buffer(createReadStream(source, {start, end: end - 1}));
+    assert.deepEqual(await buffer(response), expected);
+  }));
+  console.log('Concurrent download ranges matched the source');
   const partial = await request('/api/download', {...headers, Range: 'bytes=0-99'});
   assert.equal(partial.statusCode, 206);
   assert.equal(partial.headers['content-range'], 'bytes 0-99/100000000');
@@ -160,6 +173,7 @@ try {
     const stopped = once(host, 'exit');
     host.kill();
     await stopped;
+    assert.deepEqual(readdirSync(dir).filter(name => name.startsWith('.tmp')), []);
     await startHost();
     assert.equal((await request('/api/offer', headers)).statusCode, 401);
     await page.goto(origin + '/#' + invite);

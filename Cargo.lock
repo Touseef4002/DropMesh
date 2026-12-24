@@ -186,13 +186,13 @@ dependencies = [
  "axum",
  "axum-server",
  "blake3",
+ "futures-util",
  "getrandom 0.4.4",
  "jni",
  "rusqlite",
  "serde",
  "tempfile",
  "tokio",
- "tokio-util",
 ]
 
 [[package]]

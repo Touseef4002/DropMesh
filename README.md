@@ -49,7 +49,7 @@ cargo run --locked -- 192.168.1.20:8443 lab/host.pem lab/host.key lab/offer.bin 
 2. Enter the host's invitation within two minutes. Check that the six digits match on both screens before typing `yes` at the host. Restart the host if the invitation expires or is rejected.
 3. Choose **Download**, save locally and use **Check saved file** to compare the saved copy with the offered BLAKE3 digest. The browser computes it locally.
 4. Choose a file under **Send to host**. Approve its name and size on the host. The host checks every chunk and the full staged file before saving under the host-selected name.
-5. Choose **Disconnect** or press Ctrl+C on the host. Start a new session with a new output path for another upload. An abrupt process kill can leave temporary copies in the working folder.
+5. Choose **Disconnect** or press Ctrl+C on the host. Start a new session with a new output path for another upload. The OS releases the temporary offer copy when the host exits, including after forced termination. Interrupted uploads remain available for recovery.
 
 ## Optional Android ARM64 command line
 

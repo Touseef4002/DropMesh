@@ -208,13 +208,20 @@ impl Upload {
                     .map_err(storage)?;
                 let id = secret();
                 let path = self.part(&id)?;
-                File::create_new(&path).map_err(storage)?;
+                // Register the path before creation so even a crash leaves a tracked partial.
+                if path.try_exists().map_err(storage)? {
+                    return Err(Status::CONFLICT);
+                }
                 self.db
                     .execute(
                         "INSERT INTO job VALUES (?, ?, ?, ?, unixepoch()+86400)",
                         params![id, manifest.name, manifest.size as i64, manifest.digest],
                     )
                     .map_err(storage)?;
+                if let Err(e) = File::create_new(&path) {
+                    self.db.execute("DELETE FROM job", []).map_err(storage)?;
+                    return Err(storage(e));
+                }
                 id
             }
         };
@@ -414,6 +421,28 @@ mod tests {
             );
         }
         assert_eq!(fs::read(path).unwrap(), data);
+    }
+
+    #[test]
+    fn failed_checkpoint_does_not_leave_an_untracked_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut job = Upload::open(dir.path().join("result")).unwrap();
+        job.db
+            .execute_batch(
+                "CREATE TRIGGER fail BEFORE INSERT ON job
+            BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END;",
+            )
+            .unwrap();
+        assert!(matches!(
+            job.begin(manifest(b"abc")),
+            Err(Status::INSUFFICIENT_STORAGE)
+        ));
+        assert!(!fs::read_dir(dir.path()).unwrap().any(|p| {
+            p.unwrap()
+                .path()
+                .extension()
+                .is_some_and(|ext| ext == "part")
+        }));
     }
 
     #[test]
