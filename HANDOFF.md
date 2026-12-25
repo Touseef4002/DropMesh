@@ -4,7 +4,7 @@ Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The Windows host now supports a private desktop process protocol. The Windows release passed the 100 MB Chrome trial in both terminal and desktop modes, including progress after resume and shutdown on pipe closure. Next connect the WPF window and test its file selection, approvals, disconnection and saved-file actions. Use node tests/browser.mjs --release --desktop after rebuilding the release host.
+Build the x64 Windows desktop host with `./windows/build.ps1 -Test`. Launch `target/windows/DropMesh.exe` beside `DropMesh.Host.exe` or extract `target/DropMesh-Windows-x64.zip`. The WPF shell uses the Rust host through private pipes. The Windows release passed the 100 MB Chrome trial in both terminal and desktop modes, including progress after resume and shutdown on pipe closure. Run `node tests/browser.mjs --release --desktop` after rebuilding the release host. Next test the Windows window with a second device on a private LAN and repeat the Android and iPad trials below.
 
 The Windows executable (`target/release/dropmesh.exe`) and Android debug APK include resumable uploads and lost confirmation recovery. Next repeat the interruption trial on real Android hosts and iPad Safari. Pause near 40%, stop the host, restart with the same receiving path and pair again. Reselect the original file within 24 hours, approve the offer and confirm the saved copy. Also try a different file with the same name and size. Check that the original checkpoint survives a rejected replacement.
 
@@ -19,6 +19,8 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Verified on the development machine
 
+- The packaged Windows launcher opened. The WPF test exercised validation, pairing, offer rejection, a Unicode filename, download, verified receipt, restart and stopping during a pending approval. A local ZXing check decoded the rendered QR to a loopback HTTPS invitation. No physical QR scan or screen reader test has run. The native file picker, drag gesture and Explorer launch still need manual checks.
+
 - The Android trial APK targets SDK 37 with minimum 26. It contains ARM64 and x86-64 libraries built with NDK r27c. APK signature and 16 KiB ZIP alignment checks passed.
 - All nine Rust tests ran on Android 11 x86-64 via ADB, including the SQLite restart, integrity and cleanup tests. The rebuilt APK installed and its host activity launched on a disposable emulator. A full browser restart trial against the Android APK is still pending.
 - Android instrumentation passed four reliable pipe cases on the Android 11 x86-64 emulator. The native host accepted a complete stream with and without a declared size and rejected both an early end with a declared size and a provider error without a size. The fixture bypasses the picker and stops at host readiness.
@@ -32,6 +34,6 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Open limits
 
-No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. Persistent transfer history, the installed peer client, Windows GUI and discovery are pending.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. The Windows GUI hosts a browser session. Native peer joining, discovery, history, multi-file offers and a signed Windows installer remain pending.
 
 Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.

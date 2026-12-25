@@ -1,6 +1,6 @@
 # DropMesh architecture
 
-DropMesh is a local file transfer prototype for Windows, Android and iPad. A command-line host and a native Android host share the same Rust engine. The browser client runs locally. Physical-device testing is pending.
+DropMesh is a local file transfer prototype for Windows, Android and iPad. The Windows desktop, command-line and native Android hosts share the same Rust engine. The browser client runs locally. Physical-device testing is pending.
 
 ## Design decisions
 
@@ -103,3 +103,9 @@ Known sizes allow an early free-space check. The streaming limit still applies i
 The Windows desktop app starts one copy of the Rust executable per session with redirected standard input and output. A Windows-only `--desktop` mode emits line-oriented events for the invitation, QR modules, approval requests, connection, verified upload bytes, cancellation and final save or receipt confirmation. Only the private input pipe carries decisions. Closing it shuts down the listener even if the window exits unexpectedly. A new process gets a fresh invitation and fresh pipes. Normal terminal prompts and the Android interface remain available.
 
 The existing Rust library also builds as a DLL. Calling it from a managed window would require a native interface for callback ownership, strings and cancellation across runtimes. Separate processes give a simpler lifetime boundary at the cost of a companion executable. The host generates the QR locally using Project Nayuki’s QR Code generator. The invitation is never a command-line argument. The desktop does not run a second HTTP listener.
+
+### 013. Use a native Windows host window for the desktop trial
+
+The proposed Tauri shell in decision 002 would add a webview build and a second frontend application to this trial. The x64 Windows build uses WPF and the .NET Framework compiler already available on the development PC. It embeds XAML in the launcher and uses native file pickers, keyboard controls and a drop target. This keeps the existing Rust host and browser protocol intact. The trade-off is a Windows-specific UI and a two-executable package. Installed peer discovery and joining remain separate work.
+
+The launcher starts the companion executable from its own directory, uses a private IPv4 address and lets the OS assign an available port. Paths go directly to the child without shell evaluation. The window never reads the private key contents. QR and manual invitations disappear on the first approval request. A one-use invitation lasts at most two minutes. Approvals default to the decline control. Closing the window closes the host input pipe. Verified progress comes from stored chunk lengths, including resumed and out-of-order chunks. Open location selects the saved path in Explorer without opening the received file.

@@ -38,6 +38,7 @@ pub trait HostUi: Send + Sync + 'static {
     fn confirmed(&self) {}
     fn progress(&self, _verified: u64, _size: u64) {}
     fn cancelled(&self) {}
+    fn failed(&self) {}
     fn saved(&self, destination: &std::path::Path);
 }
 
@@ -159,11 +160,13 @@ async fn receive(
     .await?;
     spawn_blocking(move || {
         if confirm {
-            upload.confirm_saved(&manifest)?;
+            upload
+                .confirm_saved(&manifest)
+                .inspect_err(|_| host.ui.failed())?;
             host.ui.confirmed();
             return Ok(Status::OK.into_response());
         }
-        let plan = upload.begin(manifest)?;
+        let plan = upload.begin(manifest).inspect_err(|_| host.ui.failed())?;
         if plan.missing.is_empty() {
             host.ui.saved(&host.destination);
             return Ok(Status::CREATED.into_response());
@@ -230,7 +233,10 @@ async fn chunk(
         .await
         .map_err(|_| Status::PAYLOAD_TOO_LARGE)?;
     spawn_blocking(move || {
-        if !upload.append(&id, offset, &hash, &body)? {
+        if !upload
+            .append(&id, offset, &hash, &body)
+            .inspect_err(|_| host.ui.failed())?
+        {
             let (verified, size) = upload.progress()?;
             host.ui.progress(verified, size);
             return Ok((

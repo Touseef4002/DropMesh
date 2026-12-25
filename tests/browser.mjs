@@ -44,7 +44,7 @@ async function nextPrompt() {
     const {value, done} = await lines.next();
     assert.ok(!done, 'host closed before approval');
     if (!desktop || value.startsWith('approve ')) return value;
-    assert.match(value, /^(paired|progress \d+ \d+|cancelled|confirmed)$/);
+    assert.match(value, /^(paired|progress \d+ \d+|cancelled|confirmed|failed)$/);
   }
 }
 

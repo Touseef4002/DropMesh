@@ -1,6 +1,25 @@
 # DropMesh
 
-DropMesh transfers files over a local HTTPS connection. Pair one browser with the Android app or a command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
+DropMesh transfers files over a local HTTPS connection. Pair one browser with a Windows desktop, Android or command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
+
+## Windows desktop host
+
+The x64 desktop app hosts one browser session. It uses the Windows .NET Framework 4.8 WPF runtime. To build from the repository root, use PowerShell 7.3+, Rust stable with a working Windows linker, Node.js and npm.
+
+```powershell
+npm ci --ignore-scripts
+./windows/build.ps1
+./target/windows/DropMesh.exe
+```
+
+Keep `DropMesh.Host.exe` beside `DropMesh.exe`. The build also produces `target/DropMesh-Windows-x64.zip`. Extract the whole archive before opening the app. Both executables are unsigned development builds.
+
+1. Drop one local file on **File to share**, or choose it with the keyboard. Each direction supports a file up to 1 GiB. Check the incoming path. The default is `%LOCALAPPDATA%\DropMesh\Inbox\received.bin`. Use a new name for another upload or reuse the earlier path for recovery.
+2. Choose the private IPv4 address on your shared network. Select the matching PEM leaf certificate and private key. The browser must already trust your certificate. See **Safari trust and acceptance** below. The loopback address works only on this PC.
+3. Choose **Start session**. Scan the QR on the other device or enter the shown HTTPS address and one-use invitation within two minutes. Compare the six digits before approving. A declined pairing needs a fresh session.
+4. The paired browser can download the offered copy. Approve or decline incoming files separately. The window reports verified upload bytes and offers **Open location** after a successful save. The browser controls pause, resume and cancellation. **Stop sharing** or closing the window ends the session.
+
+For the desktop control test run `./windows/build.ps1 -Test` with OpenSSL on the path. For the 100 MB Chrome test run `node tests/browser.mjs --release --desktop` after building. The latter tests the host process protocol, including the case where the desktop closes its input pipe.
 
 ## Android host app
 
@@ -102,6 +121,6 @@ For 24 hours after a save, DropMesh can use its local receipt to check the origi
 
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery, the Windows GUI and a production security review are still pending.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery and a production security review are still pending.
 
 [Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

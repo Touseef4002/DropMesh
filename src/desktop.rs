@@ -64,6 +64,10 @@ impl HostUi for Desktop {
         println!("progress {verified} {size}");
     }
 
+    fn failed(&self) {
+        println!("failed");
+    }
+
     fn cancelled(&self) {
         println!("cancelled");
     }
