@@ -20,3 +20,6 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "signa
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21.1"
+
+[target."cfg(windows)".dependencies]
+qrcodegen = "1.8.0"

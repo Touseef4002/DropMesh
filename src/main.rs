@@ -3,6 +3,9 @@ use std::{env, io, net::SocketAddrV4, path::Path};
 use axum_server::tls_rustls::RustlsConfig;
 use dropmesh::{HostUi, Offer, serve};
 
+#[cfg(windows)]
+mod desktop;
+
 struct Terminal;
 
 impl HostUi for Terminal {
@@ -26,7 +29,8 @@ impl HostUi for Terminal {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    let [address, cert, key, source, output] = args.as_slice() else {
+    let desktop = cfg!(windows) && args.first().is_some_and(|s| s == "--desktop");
+    let [address, cert, key, source, output] = &args[usize::from(desktop)..] else {
         return Err("Usage: dropmesh IP:PORT CERT.pem KEY.pem OFFER_FILE RECEIVE_AS".into());
     };
     let address: SocketAddrV4 = address.to_str().ok_or("Invalid IP")?.parse()?;
@@ -36,6 +40,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("Missing destination directory")?;
     let tls = RustlsConfig::from_pem_file(cert, key).await?;
     let offer = Offer::prepare(source.as_ref(), directory)?;
+    #[cfg(windows)]
+    if desktop {
+        let handle = axum_server::Handle::new();
+        let ui = desktop::Desktop::new(handle.clone());
+        return Ok(serve(address, tls, offer, destination, handle, ui).await?);
+    }
     let server = serve(
         address,
         tls,

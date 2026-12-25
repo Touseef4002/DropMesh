@@ -254,6 +254,19 @@ impl Upload {
         })
     }
 
+    pub fn progress(&self) -> Result<(u64, u64), Status> {
+        let size = self.active.as_ref().ok_or(Status::CONFLICT)?.1.size;
+        let verified: u32 = self
+            .db
+            .query_row(
+                "SELECT coalesce(sum(min(?, ? - offset)), 0) FROM chunks",
+                params![CHUNK as i64, size as i64],
+                |row| row.get(0),
+            )
+            .map_err(storage)?;
+        Ok((u64::from(verified), size))
+    }
+
     pub fn expires(&self) -> Result<i64, Status> {
         self.db
             .query_row("SELECT expires FROM job", [], |r| r.get(0))
@@ -413,6 +426,7 @@ mod tests {
         let plan = job.begin(manifest(&data)).unwrap();
         assert_eq!(plan.id, id);
         assert_eq!(plan.missing, [0, 2 * CHUNK as u64]);
+        assert_eq!(job.progress().unwrap(), (CHUNK as u64, data.len() as u64));
         for offset in plan.missing {
             let bytes = &data[offset as usize..data.len().min(offset as usize + CHUNK)];
             assert_eq!(

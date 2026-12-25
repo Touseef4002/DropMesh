@@ -1,8 +1,10 @@
 # DropMesh handoff
 
-Updated 2026-12-25 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
+Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh) | `main`
 
 ## Where to resume
+
+The Windows host now supports a private desktop process protocol. The Windows release passed the 100 MB Chrome trial in both terminal and desktop modes, including progress after resume and shutdown on pipe closure. Next connect the WPF window and test its file selection, approvals, disconnection and saved-file actions. Use node tests/browser.mjs --release --desktop after rebuilding the release host.
 
 The Windows executable (`target/release/dropmesh.exe`) and Android debug APK include resumable uploads and lost confirmation recovery. Next repeat the interruption trial on real Android hosts and iPad Safari. Pause near 40%, stop the host, restart with the same receiving path and pair again. Reselect the original file within 24 hours, approve the offer and confirm the saved copy. Also try a different file with the same name and size. Check that the original checkpoint survives a rejected replacement.
 

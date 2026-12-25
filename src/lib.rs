@@ -34,6 +34,10 @@ use upload::Upload;
 pub trait HostUi: Send + Sync + 'static {
     fn ready(&self, origin: &str, invite: &str);
     fn approve(&self, prompt: &str) -> bool;
+    fn connected(&self) {}
+    fn confirmed(&self) {}
+    fn progress(&self, _verified: u64, _size: u64) {}
+    fn cancelled(&self) {}
     fn saved(&self, destination: &std::path::Path);
 }
 
@@ -92,6 +96,7 @@ async fn join(State(host): State<Host>, body: String) -> Result<impl IntoRespons
         return Err(Status::GONE);
     }
     host.connected.store(true, Ordering::Release);
+    host.ui.connected();
     Ok([(
         header::SET_COOKIE,
         format!("{}; Path=/; Secure; HttpOnly; SameSite=Strict", host.cookie),
@@ -155,6 +160,7 @@ async fn receive(
     spawn_blocking(move || {
         if confirm {
             upload.confirm_saved(&manifest)?;
+            host.ui.confirmed();
             return Ok(Status::OK.into_response());
         }
         let plan = upload.begin(manifest)?;
@@ -162,6 +168,8 @@ async fn receive(
             host.ui.saved(&host.destination);
             return Ok(Status::CREATED.into_response());
         }
+        let (verified, size) = upload.progress()?;
+        host.ui.progress(verified, size);
         Ok((Status::ACCEPTED, Json(plan)).into_response())
     })
     .await
@@ -191,6 +199,7 @@ async fn cancel(State(host): State<Host>, headers: HeaderMap) -> Result<Status, 
     spawn_blocking(move || upload.clear())
         .await
         .map_err(|_| Status::INTERNAL_SERVER_ERROR)??;
+    host.ui.cancelled();
     Ok(Status::NO_CONTENT)
 }
 
@@ -222,6 +231,8 @@ async fn chunk(
         .map_err(|_| Status::PAYLOAD_TOO_LARGE)?;
     spawn_blocking(move || {
         if !upload.append(&id, offset, &hash, &body)? {
+            let (verified, size) = upload.progress()?;
+            host.ui.progress(verified, size);
             return Ok((
                 Status::ACCEPTED,
                 [("x-expires", upload.expires()?.to_string())],

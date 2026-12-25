@@ -11,7 +11,9 @@ import {createInterface} from 'node:readline';
 import {chromium} from 'playwright-core';
 
 const dir = mkdtempSync(join(tmpdir(), 'dropmesh-'));
-const binary = resolve('target/debug/dropmesh' + (process.platform === 'win32' ? '.exe' : ''));
+const desktop = process.argv.includes('--desktop');
+const binary = resolve('target/' + (process.argv.includes('--release') ? 'release' : 'debug') +
+  '/dropmesh' + (process.platform === 'win32' ? '.exe' : ''));
 const output = join(dir, 'received.bin');
 const downloaded = join(dir, 'downloaded.bin');
 const source = join(dir, 'lecture.bin');
@@ -20,12 +22,30 @@ const errors = [];
 let browser, host, origin, invite, lines;
 
 async function startHost() {
-  host = spawn(binary, ['127.0.0.1:0', 'cert.pem', 'key.pem', source, output],
+  host = spawn(binary, [...(desktop ? ['--desktop'] : []), '127.0.0.1:0', 'cert.pem', 'key.pem', source, output],
     {cwd: dir, stdio: ['pipe', 'pipe', 'inherit']});
   lines = createInterface({input: host.stdout})[Symbol.asyncIterator]();
+  if (desktop) {
+    const ready = (await lines.next()).value;
+    assert.match(ready, /^ready https:\/\/127\.0\.0\.1:\d+\/#\w{32}$/);
+    const url = new URL(ready.slice(6));
+    origin = url.origin;
+    invite = url.hash.slice(1);
+    assert.match((await lines.next()).value, /^qr [01]+$/);
+    return;
+  }
   origin = (await lines.next()).value.split(' ')[1];
   invite = (await lines.next()).value;
   await lines.next();
+}
+
+async function nextPrompt() {
+  for (;;) {
+    const {value, done} = await lines.next();
+    assert.ok(!done, 'host closed before approval');
+    if (!desktop || value.startsWith('approve ')) return value;
+    assert.match(value, /^(paired|progress \d+ \d+|cancelled|confirmed)$/);
+  }
 }
 
 async function digest(file) {
@@ -74,7 +94,7 @@ try {
   await page.fill('#invite', invite);
   await page.press('#invite', 'Enter');
   await page.waitForSelector('#code:not(:empty)');
-  assert.ok((await lines.next()).value.includes(await page.textContent('#code')));
+  assert.ok((await nextPrompt()).includes(await page.textContent('#code')));
   host.stdin.write('yes\n');
   await page.waitForSelector('#session');
   const [cookie] = await page.context().cookies();
@@ -113,12 +133,12 @@ try {
   console.log('100 MB download and local mismatch/verification checked');
   await page.setInputFiles('#source', upload);
   await page.click('#send');
-  assert.match((await lines.next()).value, /Receive .*notes.bin/);
+  assert.match(await nextPrompt(), /Receive .*notes.bin/);
   host.stdin.write('no\n');
   await page.getByText(/^File not accepted/).waitFor();
   async function approveUpload() {
     await page.click('#send');
-    assert.match((await lines.next()).value, /Receive .*notes.bin/);
+    assert.match(await nextPrompt(), /Receive .*notes.bin/);
     host.stdin.write('yes\n');
   }
   const chunk = 4 * 1024 * 1024;
@@ -179,7 +199,7 @@ try {
     await page.goto(origin + '/#' + invite);
     await page.press('#invite', 'Enter');
     await page.waitForSelector('#code:not(:empty)');
-    assert.ok((await lines.next()).value.includes(await page.textContent('#code')));
+    assert.ok((await nextPrompt()).includes(await page.textContent('#code')));
     host.stdin.write('yes\n');
     await page.waitForSelector('#session');
   }
@@ -199,10 +219,17 @@ try {
   loseFinalReply = true;
   await approveUpload();
   await page.getByText(/^Connection lost/).waitFor({timeout: 60000});
-  assert.match((await lines.next()).value, /Saved and verified/);
+  if (desktop) {
+    for (let i = 10; i < 24; i++) {
+      assert.equal((await lines.next()).value, 'progress ' + i * chunk + ' 100000000');
+    }
+    assert.equal((await lines.next()).value, 'saved');
+  } else {
+    assert.match((await lines.next()).value, /Saved and verified/);
+  }
   async function confirmUpload() {
     await page.click('#send');
-    assert.match((await lines.next()).value, /Confirm previously saved .*notes.bin/);
+    assert.match(await nextPrompt(), /Confirm previously saved .*notes.bin/);
     host.stdin.write('yes\n');
   }
   await confirmUpload();
@@ -222,6 +249,12 @@ try {
   await page.click('#disconnect');
   await page.getByText(/^Disconnected/).waitFor();
   assert.equal((await exit)[0], 0);
+  if (desktop) {
+    await startHost();
+    const stopped = once(host, 'exit');
+    host.stdin.end();
+    assert.equal((await stopped)[0], 0);
+  }
   assert.deepEqual(errors, []);
   console.log('Session closed, no external page requests');
 } finally {
