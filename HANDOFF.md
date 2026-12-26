@@ -4,7 +4,9 @@ Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The Windows companion can join a host using `--join IP:PORT receive PATH` or `--join IP:PORT send PATH`. Its first stdin line is the invitation. Run `node tests/peer.mjs --release` after building to test both directions. The native client checks an approved leaf certificate, pairs with six digits, transfers one file and disconnects. The WPF test passed with two windows, including discovery, manual entry, matching fingerprints, both directions and verified saves. Next expose joining and the host fingerprint on Android.
+Installed Windows and Android clients can now find a host or enter its address and port, compare the certificate fingerprint, pair and transfer one file. Next run a physical Windows and Android trial on a private LAN. Test discovery in each direction, refusal of a mismatched fingerprint and manual entry with multicast suppressed. Check that going into the background stops Android joining. Repeat an interrupted native download with the same destination within 24 hours.
+
+The Windows companion can join a host using `--join IP:PORT receive PATH` or `--join IP:PORT send PATH`. Its first stdin line is the invitation. Run `node tests/peer.mjs --release` after building to test both directions. The native client checks an approved leaf certificate, pairs with six digits, transfers one file and disconnects. The WPF test passed with two windows, including discovery, manual entry, matching fingerprints, both directions and verified saves. Android hosts display the same fingerprint below the invitation.
 
 The shared host now advertises pending invitations on the selected interface. Run `target/debug/dropmesh.exe --nearby LOCAL_IPV4` from another device. The Windows multicast loopback test found the host and confirmed withdrawal. Keep manual entry available when multicast fails. Test live Android Wi-Fi multicast and cross-device withdrawal on a private LAN.
 
@@ -23,6 +25,8 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Verified on the development machine
 
+- An Android 11 x86-64 emulator joined the Windows release host over ADB reverse forwarding. The manual address, host fingerprint, six-digit code and receive approval led to a verified 9,000,001-byte save. Export to Downloads produced a numbered file with the same SHA-256. Selecting that file through the picker and joining a new host in Send mode returned a byte-for-byte match. With no multicast peers the search returned to manual entry and retained the typed endpoint. Real Wi-Fi discovery is untested.
+
 - Native Windows loopback tests passed in both directions for rejection, an empty file and 9,000,001 bytes. Rejecting the fingerprint left the invitation usable. A unit test checked a changed leaf. The release desktop Chrome trial passed with the new protocol.
 
 - The packaged Windows launcher opened. The WPF test exercised validation, pairing, offer rejection, a Unicode filename, download, verified receipt, restart and stopping during a pending approval. A local ZXing check decoded the rendered QR to a loopback HTTPS invitation. No physical QR scan or screen reader test has run. The native file picker, drag gesture and Explorer launch still need manual checks.
@@ -40,6 +44,6 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Open limits
 
-No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. Android peer joining, history, multi-file offers and a signed Windows installer remain pending.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. History, multi-file offers and a signed Windows installer remain pending.
 
 Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.

@@ -1,12 +1,12 @@
 # DropMesh
 
-DropMesh transfers files over a local HTTPS connection. Pair one browser with a Windows desktop, Android or command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
+DropMesh transfers files over a local HTTPS connection. Pair one browser or installed Windows or Android client with a Windows desktop, Android or command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
 
 ## Find nearby hosts
 
 While an invitation is open, DropMesh advertises a temporary service on the selected local network. Other devices can see the address, port and protocol version. On a second PC, run `target/release/dropmesh.exe --nearby LOCAL_IPV4` with that PC’s private IPv4 address. The search takes three seconds. If multicast is blocked, use the address shown by the host. Check the host’s identity before sharing an invitation.
 
-## Windows desktop host
+## Windows desktop app
 
 The x64 desktop app can host or join one session. It uses the Windows .NET Framework 4.8 WPF runtime. To build from the repository root, use PowerShell 7.3+, Rust stable with a working Windows linker, Node.js and npm.
 
@@ -29,7 +29,11 @@ Keep `DropMesh.Host.exe` beside `DropMesh.exe`. The build also produces `target/
 
 For the desktop control test run `./windows/build.ps1 -Test` with OpenSSL on the path. For the 100 MB Chrome test run `node tests/browser.mjs --release --desktop` after building. The latter tests the host process protocol, including the case where the desktop closes its input pipe.
 
-## Android host app
+## Android app
+
+Choose **Receive** to save an offer or **Send** to pick a local document. Use **Find nearby hosts** or enter the IP address and port shown on the host. Enter the invitation and tap **Join session**. Check every fingerprint group, then match the six digits on the host. The receiver must approve the file. Keep DropMesh open until completion. Received files stay in private storage until you choose **Save a copy** and the exported copy passes verification.
+
+Choose **Host** to start a session with a certificate. The following steps cover building the APK and hosting for a browser.
 
 The trial APK supports ARM64 and x86-64, requires Android 8 or later and targets Android 17. Use PowerShell 7.3+, JDK 17, Rust stable, Node.js, Android SDK Platform 37.0, Build Tools 37.0.0 and NDK r27c on Windows. Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME` to the installed directories. From the repository root run the following.
 
@@ -45,7 +49,7 @@ The build verifies the signature and native library alignment of `target/android
 2. Choose the bundle and a local file in DropMesh, enter the password and tap **Start session**. Allow local network access when prompted. Keep DropMesh visible. Leaving the activity stops sharing.
 3. Scan the QR code or open the local HTTPS address and enter the invitation manually. Tap **Request connection**. Compare the six digits and approve on Android. If the certificate is untrusted, stop and repair the trust setup.
 4. In the browser, download and check the saved copy. To send a file back, use **Send file** and approve the offer on Android. Wait for verification before ending the session.
-5. Choose **Stop sharing**, then **Save a copy**. The Android app keeps the verified upload across restarts until it reads back a matching export or you explicitly discard it. If export fails, check for partial files before retrying.
+5. Choose **Stop session**, then **Save a copy**. The Android app keeps the verified upload across restarts until it reads back a matching export or you explicitly discard it. If export fails, check for partial files before retrying.
 
 To check interruption handling, press Home while a pairing dialog is open. The pending request should fail. Return to DropMesh, start a new session and confirm that it requires a fresh approval. After an upload, cancel the save picker once and check that **Save a copy** remains available.
 
@@ -55,7 +59,7 @@ The Android 11 emulator rejected a default OpenSSL 3 PKCS#12 bundle. The test us
 
 The app prepares a temporary copy before showing the invitation. It checks available space for known sizes and enforces the 1 GiB cap while reading. If the document changes size or its provider reports an error, save a local copy and select it again. A provider that ends silently without declaring a length cannot be checked for truncation.
 
-With OpenSSL and ADB on the path, install the matching debug APK on a dedicated emulator and run `./tests/android/streams.ps1 -Serial emulator-5554` using its actual serial. The script builds a separate instrumentation APK with a disposable test certificate. It exercises the installed host with known and unknown lengths, an early end and a provider error. It does not change the system trust store.
+With OpenSSL and ADB on the path, install the matching debug APK on a dedicated emulator and run `./tests/android/streams.ps1 -Serial emulator-5554` using its actual serial. The script builds a separate instrumentation APK with a disposable test certificate. It exercises the installed host with known and unknown lengths, an early end and a provider error. It also checks the Host, Receive and Send controls. It does not change the system trust store.
 
 ## Run the automated trial
 
@@ -129,6 +133,6 @@ For 24 hours after a save, DropMesh can use its local receipt to check the origi
 
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Android joining, a persistent queue and a production security review are still pending.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. A persistent queue and a production security review are still pending.
 
 [Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

@@ -2,6 +2,9 @@ package app.dropmesh;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Intent;
+import android.view.View;
+import android.widget.RadioGroup;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import java.io.*;
@@ -30,6 +33,7 @@ public final class StreamTest extends Instrumentation {
             check(3, false, true);
             check(6, false, false);
             check(-1, true, false);
+            checkRoles();
             result.putString("streams", "PASS");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable failure) {
@@ -41,6 +45,22 @@ public final class StreamTest extends Instrumentation {
                 directory.delete();
             }
         }
+    }
+
+    private void checkRoles() {
+        HostActivity activity = (HostActivity)startActivitySync(new Intent(getTargetContext(), HostActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        runOnMainSync(() -> {
+            RadioGroup mode = activity.findViewById(R.id.mode);
+            for (int id : new int[]{R.id.hostMode, R.id.receiveMode, R.id.sendMode, R.id.hostMode}) {
+                mode.check(id);
+                if ((activity.findViewById(R.id.credentials).getVisibility() == View.VISIBLE) != (id == R.id.hostMode)
+                    || (activity.findViewById(R.id.join).getVisibility() == View.VISIBLE) != (id != R.id.hostMode)
+                    || (activity.findViewById(R.id.outgoing).getVisibility() == View.VISIBLE) != (id != R.id.receiveMode))
+                    throw new AssertionError("Wrong controls for selected role");
+            }
+            activity.finish();
+        });
     }
 
     private byte[] asset(String name) throws IOException {

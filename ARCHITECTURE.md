@@ -127,3 +127,9 @@ The invitation travels through the companion’s input pipe and then over that s
 ### 016. Choose one transfer direction before joining
 
 The Windows setup window shares file pickers, approval controls and progress reporting between hosting, joining to send and joining to receive. Choosing a direction up front keeps the source and destination explicit. Receiving requires no outgoing file. The editable address list supports manual entry even when search fails. A short-lived companion process browses the selected interface so the window stays responsive and the invitation stays out of command-line arguments.
+
+### 017. Use the same native transfer path on Android
+
+The activity offers host, send and receive modes. The existing document picker supplies send snapshots, including reliable pipe error and size checks. Native receives use the same private destination and verified export as browser uploads. This preserves recovery after interruption and avoids exposing partially written files to a document provider. It also means only one incoming job or unexported save can occupy the inbox at a time.
+
+The foreground activity owns a single cancellable Rust session. Leaving the activity dismisses pending approval and signals the runtime to stop. A separate three-second search runs off the UI thread and releases the Wi-Fi multicast lock on completion or backgrounding. Both search and manual joining use the same local-network permission gate. A background service would require a separate permission, notification and lifecycle design.

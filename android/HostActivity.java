@@ -31,8 +31,14 @@ public final class HostActivity extends Activity {
     native void runHost(String address, String directory, String name,
                                 ParcelFileDescriptor source, byte[] certificate, byte[] key) throws IOException;
     private native void stopHost();
+    private native String nearby(String local);
+    private native void runPeer(String endpoint, String directory, String token, String name,
+                                ParcelFileDescriptor source) throws IOException;
+    private RadioGroup mode;
+    private EditText endpoint, token;
+    private boolean searching;
 
-    private static final int IDENTITY = 1, OFFER = 2, EXPORT = 3, LAN = 4;
+    private static final int IDENTITY = 1, OFFER = 2, EXPORT = 3, LAN = 4, SEARCH = 5;
     private static final String ACCESS = Manifest.permission.ACCESS_LOCAL_NETWORK;
     private TextView status, invite;
     private EditText address, password;
@@ -56,6 +62,19 @@ public final class HostActivity extends Activity {
         qr = findViewById(R.id.qr);
         received = new File(getNoBackupFilesDir(), "received.bin");
         address.setText(localAddress());
+        mode = findViewById(R.id.mode);
+        endpoint = findViewById(R.id.endpoint);
+        token = findViewById(R.id.token);
+        findViewById(R.id.search).setOnClickListener(v -> search());
+        mode.setOnCheckedChangeListener((group, id) -> {
+            boolean host = id == R.id.hostMode;
+            findViewById(R.id.credentials).setVisibility(host ? View.VISIBLE : View.GONE);
+            findViewById(R.id.join).setVisibility(host ? View.GONE : View.VISIBLE);
+            findViewById(R.id.outgoing).setVisibility(id == R.id.receiveMode ? View.GONE : View.VISIBLE);
+            ((Button)findViewById(R.id.start)).setText(host ? "Start session" : "Join session");
+            if (host) token.setText("");
+            status.setText(host ? "Share over local Wi-Fi." : "Find a host or enter its address and port.");
+        });
         findViewById(R.id.identity).setOnClickListener(v -> pick(IDENTITY));
         findViewById(R.id.offer).setOnClickListener(v -> pick(OFFER));
         findViewById(R.id.start).setOnClickListener(v -> start());
@@ -141,19 +160,96 @@ public final class HostActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(request, permissions, grants);
-        if (request != LAN) return;
-        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) start();
+        if (request != LAN && request != SEARCH) return;
+        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
+            if (request == SEARCH) search(); else start();
+        }
         else status.setText("Local network access is required. Allow Nearby devices in Settings, then retry.");
     }
 
-    private void start() {
-        String ip = address.getText().toString();
-        if (identity == null || offer == null || password.length() == 0 || ip.isEmpty()) {
-            status.setText("Enter your local address, select a certificate and file, and enter the certificate password.");
+    private boolean permitted(int request) {
+        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(ACCESS) == PackageManager.PERMISSION_GRANTED) return true;
+        requestPermissions(new String[]{ACCESS}, request);
+        return false;
+    }
+
+    private void search() {
+        if (searching || !permitted(SEARCH)) return;
+        String local = address.getText().toString();
+        searching = true;
+        findViewById(R.id.search).setEnabled(false);
+        findViewById(R.id.start).setEnabled(false);
+        status.setText("Looking for nearby hosts…");
+        listenForMulticast();
+        new Thread(() -> {
+            String result = nearby(local);
+            runOnUiThread(() -> {
+                searching = false;
+                releaseMulticast();
+                if (isDestroyed()) return;
+                findViewById(R.id.search).setEnabled(true);
+                findViewById(R.id.start).setEnabled(true);
+                if (mode.getCheckedRadioButtonId() == R.id.hostMode || !hasWindowFocus()) return;
+                if (result == null || result.isEmpty()) {
+                    status.setText("No hosts found. Enter the address and port manually.");
+                    return;
+                }
+                String[] hosts = result.split("\\n");
+                status.setText("Check the address against the host screen.");
+                dialog = new AlertDialog.Builder(this).setTitle("Nearby hosts")
+                    .setItems(hosts, (d, i) -> endpoint.setText(hosts[i])).setNegativeButton("Cancel", null).show();
+            });
+        }).start();
+    }
+
+    private void begin() {
+        hosting = true;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SECURE);
+        findViewById(R.id.setup).setVisibility(View.GONE);
+        findViewById(R.id.export).setVisibility(View.GONE);
+        findViewById(R.id.session).setVisibility(View.VISIBLE);
+        hideInvite();
+    }
+
+    private void join(boolean send) {
+        String remote = endpoint.getText().toString();
+        String invitation = token.getText().toString();
+        if (!remote.matches("[0-9.]+:[0-9]{1,5}") || !invitation.matches("[0-9a-fA-F]{32}")) {
+            status.setText("Enter the host IP, port and 32-character invitation.");
             return;
         }
-        if (Build.VERSION.SDK_INT >= 37 && checkSelfPermission(ACCESS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{ACCESS}, LAN);
+        if (send && (offer == null || offer.equals(identity) || offerSize > 1024L * 1024 * 1024)) {
+            status.setText("Choose a file up to 1 GiB. Keep your certificate private.");
+            return;
+        }
+        token.setText("");
+        begin();
+        status.setText(send ? "Preparing a private copy…" : "Connecting to the host…");
+        new Thread(() -> {
+            String message = send ? "The host confirmed the verified save." : "Received and verified. Save a copy to a folder.";
+            try (ParcelFileDescriptor source = send ? getContentResolver().openFileDescriptor(offer, "r") : null) {
+                if (send && source == null) throw new IOException();
+                if (hosting) runPeer(remote, received.getParent(), invitation, fileName, source);
+            } catch (Exception error) {
+                message = "Could not complete the transfer. Check the host, invitation, approvals and available storage.";
+            }
+            String result = message;
+            runOnUiThread(() -> {
+                if (!isDestroyed()) idle(hosting ? result : "Session stopped.");
+            });
+        }).start();
+    }
+
+    private void start() {
+        if (searching || !permitted(LAN)) return;
+        int role = mode.getCheckedRadioButtonId();
+        if (role != R.id.hostMode) {
+            join(role == R.id.sendMode);
+            return;
+        }
+        String ip = address.getText().toString();
+        if (identity == null || offer == null || offer.equals(identity) || password.length() == 0 || ip.isEmpty()) {
+            status.setText("Enter your local address, select a certificate and file, and enter the certificate password.");
             return;
         }
         if (offerSize > 1024L * 1024 * 1024) {
@@ -167,11 +263,7 @@ public final class HostActivity extends Activity {
         char[] pass = new char[password.length()];
         password.getText().getChars(0, pass.length, pass, 0);
         password.setText("");
-        hosting = true;
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_SECURE);
-        findViewById(R.id.setup).setVisibility(View.GONE);
-        findViewById(R.id.export).setVisibility(View.GONE);
-        findViewById(R.id.session).setVisibility(View.VISIBLE);
+        begin();
         status.setText(offerSize < 0 ? "Size unknown. Preparing a temporary copy up to 1 GiB…"
             : "Checking certificate and preparing the file…");
         new Thread(() -> host(ip, pass)).start();
@@ -242,7 +334,8 @@ public final class HostActivity extends Activity {
                     return;
                 }
                 hideInvite();
-                dialog = new AlertDialog.Builder(this).setTitle("Approval required")
+                boolean fingerprint = detail.startsWith("Match host fingerprint ");
+                dialog = new AlertDialog.Builder(this).setTitle(fingerprint ? "Compare every group on the host" : "Approval required")
                     .setMessage(detail).setCancelable(false)
                     .setNegativeButton("Decline", (d, w) -> answer.complete(false))
                     .setPositiveButton("Approve", (d, w) -> answer.complete(true))
@@ -259,6 +352,11 @@ public final class HostActivity extends Activity {
         runOnUiThread(() -> {
             if (!hosting) return;
             if ("ready".equals(kind)) showInvite(detail);
+            if ("fingerprint".equals(kind)) ((TextView)findViewById(R.id.fingerprint)).setText("Host fingerprint\n" + detail);
+            if ("connecting".equals(kind)) status.setText("Connecting to the host…");
+            if ("pairing".equals(kind)) status.setText("Approve on the host only if the codes match.\n" + detail);
+            if ("paired".equals(kind)) status.setText("Connected. Waiting for the offer and approval.");
+            if ("progress".equals(kind)) status.setText(detail);
             if ("saved".equals(kind)) status.setText("Upload verified. Stop sharing to save it to a folder.");
         });
         return hosting;
@@ -298,11 +396,16 @@ public final class HostActivity extends Activity {
         }, 120000);
     }
 
-    private void hideInvite() {
+    private void releaseMulticast() {
         if (multicast != null) {
             multicast.release();
             multicast = null;
         }
+    }
+
+    private void hideInvite() {
+        releaseMulticast();
+        ((TextView)findViewById(R.id.fingerprint)).setText("");
         qr.setImageDrawable(null);
         qr.setVisibility(View.GONE);
         invite.setText("");
@@ -319,6 +422,7 @@ public final class HostActivity extends Activity {
 
     @Override protected void onStop() {
         if (hosting) stop();
+        if (searching) releaseMulticast();
         super.onStop();
     }
 

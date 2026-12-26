@@ -7,18 +7,35 @@
             android:drawablePadding="12dp" android:gravity="center_vertical"/>
         <TextView style="@style/Line" android:id="@+id/status" android:accessibilityLiveRegion="polite"/>
         <LinearLayout style="@style/Column" android:id="@+id/setup">
+            <RadioGroup android:id="@+id/mode" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <RadioButton style="@style/Line" android:layout_width="wrap_content" android:id="@+id/hostMode" android:text="Host" android:checked="true" android:minHeight="48dp"/>
+                <RadioButton style="@style/Line" android:layout_width="wrap_content" android:id="@+id/receiveMode" android:text="Receive" android:minHeight="48dp"/>
+                <RadioButton style="@style/Line" android:layout_width="wrap_content" android:id="@+id/sendMode" android:text="Send" android:minHeight="48dp"/>
+            </RadioGroup>
             <TextView style="@style/Label" android:text="Local IPv4 address" android:labelFor="@+id/address"/>
             <EditText style="@style/Line" android:id="@id/address" android:hint="192.168.1.20"
                 android:inputType="textNoSuggestions" android:digits="0123456789." android:maxLength="15"
                 android:minHeight="48dp" android:singleLine="true"/>
+            <LinearLayout style="@style/Column" android:id="@+id/join" android:visibility="gone">
+                <Button style="@style/Action" android:id="@+id/search" android:text="Find nearby hosts"/>
+                <EditText style="@style/Line" android:id="@+id/endpoint" android:hint="Host IP and port, e.g. 192.168.1.20:8443"
+                    android:inputType="textNoSuggestions" android:digits="0123456789.:" android:singleLine="true" android:minHeight="48dp"/>
+                <EditText style="@style/Line" android:id="@+id/token" android:hint="One-use invitation" android:inputType="textPassword"
+                    android:saveEnabled="false" android:importantForAutofill="no" android:maxLength="32" android:singleLine="true" android:minHeight="48dp"/>
+            </LinearLayout>
+            <LinearLayout style="@style/Column" android:id="@+id/credentials">
             <TextView style="@style/Label" android:text="Host certificate"/>
             <TextView style="@style/Line" android:text="Choose your private .p12 file for this address."/>
             <Button style="@style/Action" android:id="@+id/identity" android:text="Choose certificate"/>
             <EditText style="@style/Line" android:id="@+id/password" android:inputType="textPassword"
                 android:hint="Certificate password" android:saveEnabled="false" android:importantForAutofill="no"
                 android:minHeight="48dp" android:singleLine="true"/>
+            </LinearLayout>
+            <LinearLayout style="@style/Column" android:id="@+id/outgoing">
             <TextView style="@style/Label" android:text="File to offer"/>
             <Button style="@style/Action" android:id="@+id/offer" android:text="Choose a file up to 1 GiB"/>
+            </LinearLayout>
             <Button style="@style/Primary" android:id="@+id/start" android:text="Start session"/>
         </LinearLayout>
         <LinearLayout style="@style/Column" android:id="@+id/session" android:visibility="gone">
@@ -26,7 +43,8 @@
                 android:layout_gravity="center" android:contentDescription="Scan to join this session"/>
             <TextView style="@style/Line" android:id="@+id/invite" android:gravity="center"
                 android:fontFamily="monospace" android:textIsSelectable="true" android:saveEnabled="false"/>
-            <Button style="@style/Primary" android:id="@+id/stop" android:text="Stop sharing"/>
+            <TextView style="@style/Line" android:id="@+id/fingerprint" android:gravity="center" android:fontFamily="monospace" android:saveEnabled="false"/>
+            <Button style="@style/Primary" android:id="@+id/stop" android:text="Stop session"/>
         </LinearLayout>
         <LinearLayout style="@style/Column" android:id="@+id/export" android:visibility="gone">
             <TextView style="@style/Label" android:text="Verified file in private storage"/>
