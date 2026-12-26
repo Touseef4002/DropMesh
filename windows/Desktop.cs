@@ -269,6 +269,9 @@ internal sealed class Desktop
                     : "Use a trusted certificate. Stop if the browser shows a security warning.");
                 elapsed.Restart(); timer.Start(); Countdown();
                 break;
+            case "fingerprint":
+                Text("Fingerprint", "Host fingerprint\n" + data);
+                break;
             case "qr":
                 Get<Image>("QR").Source = Matrix(data);
                 break;

@@ -139,6 +139,7 @@
          <TextBlock Style="{StaticResource Note}" Margin="0,6,0,15" Text="Scan this code on the other device, or open the address and enter the invitation."/>
          <TextBox Name="Origin" IsReadOnly="True" AutomationProperties.Name="HTTPS address" FontFamily="Consolas"/>
          <TextBox Name="Invite" IsReadOnly="True" AutomationProperties.Name="One-use invitation" FontFamily="Consolas" Margin="0,8,0,0" TextWrapping="Wrap"/>
+         <TextBlock Name="Fingerprint" Style="{StaticResource Note}" FontFamily="Consolas" Margin="0,8,0,0"/>
          <TextBlock Name="TimeLeft" Foreground="#006B60" FontWeight="SemiBold" Margin="0,14,0,0"/>
         </StackPanel>
        </Grid>

@@ -1,6 +1,5 @@
 use std::{
     io::{self, BufRead},
-    net::SocketAddr,
     path::Path,
     sync::{Mutex, mpsc},
 };
@@ -9,11 +8,12 @@ use dropmesh::HostUi;
 use qrcodegen::{QrCode, QrCodeEcc};
 
 pub struct Desktop {
+    fingerprint: String,
     answers: Mutex<mpsc::Receiver<bool>>,
 }
 
 impl Desktop {
-    pub fn new(handle: axum_server::Handle<SocketAddr>) -> Self {
+    pub fn new(fingerprint: String, stop: impl FnOnce() + Send + 'static) -> Self {
         let (send, answers) = mpsc::sync_channel(0);
         std::thread::spawn(move || {
             for line in io::stdin().lock().lines().map_while(Result::ok) {
@@ -27,9 +27,10 @@ impl Desktop {
                 }
             }
             // Closing the desktop window also closes its pipe, even on a crash.
-            handle.shutdown();
+            stop();
         });
         Self {
+            fingerprint,
             answers: Mutex::new(answers),
         }
     }
@@ -48,6 +49,11 @@ impl HostUi for Desktop {
             }
             println!("qr {bits}");
         }
+        println!("fingerprint {}", self.fingerprint);
+    }
+
+    fn pairing(&self, code: &str) {
+        println!("pairing {code}");
     }
 
     fn approve(&self, prompt: &str) -> bool {

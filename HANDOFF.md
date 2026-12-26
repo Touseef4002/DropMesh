@@ -4,7 +4,9 @@ Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The shared host now advertises pending invitations on the selected interface. Run `target/debug/dropmesh.exe --nearby LOCAL_IPV4` from another device. The Windows multicast loopback test found the host and confirmed withdrawal. Next connect this browser to authenticated native joining. Keep manual entry available when multicast fails. Test live Android Wi-Fi multicast and cross-device withdrawal on a private LAN.
+The Windows companion can join a host using `--join IP:PORT receive PATH` or `--join IP:PORT send PATH`. Its first stdin line is the invitation. Run `node tests/peer.mjs --release` after building to test both directions. The native client checks an approved leaf certificate, pairs with six digits, transfers one file and disconnects. Next expose nearby and manual joining in the Windows and Android interfaces. Android hosts need to show their fingerprint first.
+
+The shared host now advertises pending invitations on the selected interface. Run `target/debug/dropmesh.exe --nearby LOCAL_IPV4` from another device. The Windows multicast loopback test found the host and confirmed withdrawal. Keep manual entry available when multicast fails. Test live Android Wi-Fi multicast and cross-device withdrawal on a private LAN.
 
 Build the x64 Windows desktop host with `./windows/build.ps1 -Test`. Launch `target/windows/DropMesh.exe` beside `DropMesh.Host.exe` or extract `target/DropMesh-Windows-x64.zip`. The WPF shell uses the Rust host through private pipes. The Windows release passed the 100 MB Chrome trial in both terminal and desktop modes, including progress after resume and shutdown on pipe closure. Run `node tests/browser.mjs --release --desktop` after rebuilding the release host. Next test the Windows window with a second device on a private LAN and repeat the Android and iPad trials below.
 
@@ -20,6 +22,8 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 4. Next test the picker with a real third-party document provider and repeat the browser restart trial against the Android APK. Run the emulator stream checks in [README.md](README.md) after changes to the Android source reader. Preserve verified private files until export succeeds or the owner explicitly discards them.
 
 ## Verified on the development machine
+
+- Native Windows loopback tests passed in both directions for rejection, an empty file and 9,000,001 bytes. Rejecting the fingerprint left the invitation usable. A unit test checked a changed leaf. The release desktop Chrome trial passed with the new protocol.
 
 - The packaged Windows launcher opened. The WPF test exercised validation, pairing, offer rejection, a Unicode filename, download, verified receipt, restart and stopping during a pending approval. A local ZXing check decoded the rendered QR to a loopback HTTPS invitation. No physical QR scan or screen reader test has run. The native file picker, drag gesture and Explorer launch still need manual checks.
 

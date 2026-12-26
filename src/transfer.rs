@@ -77,6 +77,19 @@ impl Offer {
         Ok(Self { manifest, snapshot })
     }
 
+    pub(crate) fn chunk(&self, offset: u64) -> io::Result<Vec<u8>> {
+        let size = self.manifest.size;
+        if !offset.is_multiple_of(CHUNK as u64) || offset >= size.max(1) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let length = (size - offset).min(CHUNK as u64) as usize;
+        let mut bytes = Vec::with_capacity(length);
+        while bytes.len() < length {
+            bytes.extend(self.read_at(offset + bytes.len() as u64, (length - bytes.len()) as u64)?);
+        }
+        Ok(bytes)
+    }
+
     // Concurrent range requests share the anonymous file, never a seek cursor.
     pub(crate) fn read_at(&self, offset: u64, remaining: u64) -> io::Result<Vec<u8>> {
         let mut bytes = vec![0; remaining.min(256 * 1024) as usize];

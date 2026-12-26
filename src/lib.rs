@@ -1,6 +1,9 @@
 #[cfg(target_os = "android")]
 mod android;
 mod nearby;
+mod peer;
+
+pub use peer::{Action, fingerprint, transfer};
 mod transfer;
 mod upload;
 
@@ -36,6 +39,7 @@ use upload::Upload;
 pub trait HostUi: Send + Sync + 'static {
     fn ready(&self, origin: &str, invite: &str);
     fn approve(&self, prompt: &str) -> bool;
+    fn pairing(&self, _code: &str) {}
     fn connected(&self) {}
     fn confirmed(&self) {}
     fn progress(&self, _verified: u64, _size: u64) {}
@@ -68,7 +72,10 @@ fn secret() -> String {
 }
 
 async fn approve(host: &Host, prompt: String) -> Result<(), Status> {
-    let ui = host.ui.clone();
+    ask(host.ui.clone(), prompt).await
+}
+
+async fn ask(ui: Arc<dyn HostUi>, prompt: String) -> Result<(), Status> {
     let (send, reply) = tokio::sync::oneshot::channel();
     // A pending user decision must not hold the runtime open on shutdown.
     std::thread::spawn(move || {
@@ -265,6 +272,14 @@ async fn chunk(
     .map_err(|_| Status::INTERNAL_SERVER_ERROR)?
 }
 
+async fn get_chunk(State(host): State<Host>, Path(offset): Path<u64>) -> Result<Response, Status> {
+    let bytes = spawn_blocking(move || host.offer.chunk(offset))
+        .await
+        .map_err(|_| Status::INTERNAL_SERVER_ERROR)?
+        .map_err(|_| Status::RANGE_NOT_SATISFIABLE)?;
+    Ok(([("x-blake3", blake3::hash(&bytes).to_string())], bytes).into_response())
+}
+
 async fn download(State(host): State<Host>, headers: HeaderMap) -> Result<Response, Status> {
     let offer = &host.offer;
     let size = offer.manifest.size;
@@ -334,7 +349,7 @@ fn app(host: Host) -> Router {
             ([(header::SET_COOKIE, "__Host-dropmesh=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict")], Status::NO_CONTENT)
         }))
         .layer(DefaultBodyLimit::max(2048))
-        .route("/api/chunk/{offset}", put(chunk))
+        .route("/api/chunk/{offset}", put(chunk).get(get_chunk))
         .layer(middleware::from_fn_with_state(host.clone(), guard))
         .with_state(host)
 }

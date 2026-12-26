@@ -14,7 +14,7 @@ use crate::{
     transfer::{CHUNK, Manifest, digest},
 };
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize)]
 pub struct Plan {
     pub id: String,
     pub missing: Vec<u64>,

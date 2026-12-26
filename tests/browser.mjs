@@ -32,6 +32,7 @@ async function startHost() {
     origin = url.origin;
     invite = url.hash.slice(1);
     assert.match((await lines.next()).value, /^qr [01]+$/);
+    assert.match((await lines.next()).value, /^fingerprint( [0-9a-f]{4}){6}$/);
     return;
   }
   origin = (await lines.next()).value.split(' ')[1];
