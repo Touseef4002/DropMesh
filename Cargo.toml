@@ -13,6 +13,7 @@ axum-server = { version = "0.9", features = ["tls-rustls-ring"] }
 blake3 = "1"
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
+mdns-sd = { version = "0.23.1", default-features = false }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 tempfile = "3"

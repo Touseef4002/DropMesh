@@ -2,6 +2,10 @@
 
 DropMesh transfers files over a local HTTPS connection. Pair one browser with a Windows desktop, Android or command-line host. The host offers one file and can accept one upload. Each file can be up to 1 GiB. Use disposable test data on an isolated LAN.
 
+## Find nearby hosts
+
+While an invitation is open, DropMesh advertises a temporary service on the selected local network. Other devices can see the address, port and protocol version. On a second PC, run `target/release/dropmesh.exe --nearby LOCAL_IPV4` with that PC’s private IPv4 address. The search takes three seconds. If multicast is blocked, use the address shown by the host. Check the host’s identity before sharing an invitation.
+
 ## Windows desktop host
 
 The x64 desktop app hosts one browser session. It uses the Windows .NET Framework 4.8 WPF runtime. To build from the repository root, use PowerShell 7.3+, Rust stable with a working Windows linker, Node.js and npm.
@@ -121,6 +125,6 @@ For 24 hours after a save, DropMesh can use its local receipt to check the origi
 
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue, discovery and a production security review are still pending.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue and a production security review are still pending.
 
 [Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

@@ -4,6 +4,8 @@ Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
+The shared host now advertises pending invitations on the selected interface. Run `target/debug/dropmesh.exe --nearby LOCAL_IPV4` from another device. The Windows multicast loopback test found the host and confirmed withdrawal. Next connect this browser to authenticated native joining. Keep manual entry available when multicast fails. Test live Android Wi-Fi multicast and cross-device withdrawal on a private LAN.
+
 Build the x64 Windows desktop host with `./windows/build.ps1 -Test`. Launch `target/windows/DropMesh.exe` beside `DropMesh.Host.exe` or extract `target/DropMesh-Windows-x64.zip`. The WPF shell uses the Rust host through private pipes. The Windows release passed the 100 MB Chrome trial in both terminal and desktop modes, including progress after resume and shutdown on pipe closure. Run `node tests/browser.mjs --release --desktop` after rebuilding the release host. Next test the Windows window with a second device on a private LAN and repeat the Android and iPad trials below.
 
 The Windows executable (`target/release/dropmesh.exe`) and Android debug APK include resumable uploads and lost confirmation recovery. Next repeat the interruption trial on real Android hosts and iPad Safari. Pause near 40%, stop the host, restart with the same receiving path and pair again. Reselect the original file within 24 hours, approve the offer and confirm the saved copy. Also try a different file with the same name and size. Check that the original checkpoint survives a rejected replacement.
@@ -34,6 +36,6 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Open limits
 
-No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. The Windows GUI hosts a browser session. Native peer joining, discovery, history, multi-file offers and a signed Windows installer remain pending.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. The Windows GUI hosts a browser session. Native peer joining, graphical discovery, history, multi-file offers and a signed Windows installer remain pending.
 
 Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.

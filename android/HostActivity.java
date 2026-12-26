@@ -8,6 +8,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.*;
+import android.net.wifi.WifiManager;
 import android.os.*;
 import android.provider.OpenableColumns;
 import android.view.View;
@@ -40,6 +41,7 @@ public final class HostActivity extends Activity {
     private String fileName;
     long offerSize = -1;
     private File received;
+    private WifiManager.MulticastLock multicast;
     private volatile boolean hosting;
     private boolean exporting;
     private AlertDialog dialog;
@@ -262,7 +264,20 @@ public final class HostActivity extends Activity {
         return hosting;
     }
 
+    private void listenForMulticast() {
+        WifiManager wifi = getApplicationContext().getSystemService(WifiManager.class);
+        if (wifi == null) return;
+        try {
+            multicast = wifi.createMulticastLock("DropMesh");
+            multicast.acquire();
+        } catch (SecurityException ignored) {
+            // Manual pairing still works when multicast is restricted.
+            multicast = null;
+        }
+    }
+
     private void showInvite(String url) {
+        listenForMulticast();
         status.setText("Scan within two minutes. Confirm the matching six digits on both devices.");
         invite.setText(url.replace("/#", "\n"));
         invite.setVisibility(View.VISIBLE);
@@ -284,6 +299,10 @@ public final class HostActivity extends Activity {
     }
 
     private void hideInvite() {
+        if (multicast != null) {
+            multicast.release();
+            multicast = null;
+        }
         qr.setImageDrawable(null);
         qr.setVisibility(View.GONE);
         invite.setText("");

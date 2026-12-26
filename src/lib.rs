@@ -1,8 +1,10 @@
 #[cfg(target_os = "android")]
 mod android;
+mod nearby;
 mod transfer;
 mod upload;
 
+pub use nearby::nearby;
 pub use transfer::Offer;
 
 use std::{
@@ -51,6 +53,7 @@ struct Session {
     invite: String,
     expires: Instant,
     attempts: AtomicU8,
+    advertisement: std::sync::Mutex<Option<nearby::Nearby>>,
     cookie: String,
     connected: AtomicBool,
     offer: Offer,
@@ -78,20 +81,30 @@ async fn approve(host: &Host, prompt: String) -> Result<(), Status> {
     }
 }
 
+fn withdraw(host: &Session) {
+    let registration = host.advertisement.lock().unwrap().take();
+    drop(registration);
+}
+
 async fn join(State(host): State<Host>, body: String) -> Result<impl IntoResponse, Status> {
     if Instant::now() >= host.expires || host.attempts.load(Ordering::Relaxed) == 0 {
         return Err(Status::GONE);
     }
     let (invite, code) = body.split_once(':').ok_or(Status::BAD_REQUEST)?;
     if invite != host.invite || code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
-        let _ = host
+        if host
             .attempts
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1));
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_sub(1))
+            == Ok(1)
+        {
+            withdraw(&host);
+        }
         return Err(Status::FORBIDDEN);
     }
     if host.attempts.swap(0, Ordering::Relaxed) == 0 {
         return Err(Status::GONE);
     }
+    withdraw(&host);
     approve(&host, format!("Pair browser showing {code}?")).await?;
     if Instant::now() >= host.expires {
         return Err(Status::GONE);
@@ -346,7 +359,10 @@ pub async fn serve(
     }
     let upload = Arc::new(Mutex::new(Upload::open(destination.clone())?));
     let listener = TcpListener::bind(address)?;
-    let origin = format!("https://{}", listener.local_addr()?);
+    let endpoint = SocketAddrV4::new(*address.ip(), listener.local_addr()?.port());
+    let origin = format!("https://{endpoint}");
+    // Discovery is optional. An unavailable multicast socket must not block manual pairing.
+    let advertisement = nearby::Nearby::advertise(endpoint).ok();
     let host = Arc::new(Session {
         ui: Arc::new(ui),
         handle: handle.clone(),
@@ -354,11 +370,20 @@ pub async fn serve(
         invite: secret(),
         expires: Instant::now() + Duration::from_secs(120),
         attempts: AtomicU8::new(5),
+        advertisement: std::sync::Mutex::new(advertisement),
         cookie: format!("__Host-dropmesh={}", secret()),
         connected: AtomicBool::new(false),
         offer,
         destination,
         upload,
+    });
+    let host_expiry = host.expires;
+    let pending = Arc::downgrade(&host);
+    tokio::spawn(async move {
+        tokio::time::sleep_until(host_expiry.into()).await;
+        if let Some(session) = pending.upgrade() {
+            withdraw(&session);
+        }
     });
     let checkpoints = Arc::downgrade(&host.upload);
     tokio::spawn(async move {

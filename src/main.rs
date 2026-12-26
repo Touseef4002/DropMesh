@@ -29,6 +29,14 @@ impl HostUi for Terminal {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
+    if let [mode, local] = args.as_slice()
+        && mode == "--nearby"
+    {
+        for address in dropmesh::nearby(local.to_str().ok_or("Invalid IP")?.parse()?)? {
+            println!("{address}");
+        }
+        return Ok(());
+    }
     let desktop = cfg!(windows) && args.first().is_some_and(|s| s == "--desktop");
     let [address, cert, key, source, output] = &args[usize::from(desktop)..] else {
         return Err("Usage: dropmesh IP:PORT CERT.pem KEY.pem OFFER_FILE RECEIVE_AS".into());
