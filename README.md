@@ -8,7 +8,11 @@ While an invitation is open, DropMesh advertises a temporary service on the sele
 
 ## Windows desktop host
 
-The x64 desktop app hosts one browser session. It uses the Windows .NET Framework 4.8 WPF runtime. To build from the repository root, use PowerShell 7.3+, Rust stable with a working Windows linker, Node.js and npm.
+The x64 desktop app can host or join one session. It uses the Windows .NET Framework 4.8 WPF runtime. To build from the repository root, use PowerShell 7.3+, Rust stable with a working Windows linker, Node.js and npm.
+
+Choose **Join to receive** and a destination, or **Join to send** and a file. Select the local interface and **Find nearby** or enter the host’s IPv4 address and port. Enter its 32-character invitation and choose **Join session**. Compare every fingerprint group with the host’s screen before approving. If any group differs or the host has no fingerprint, decline. Compare the six digits and approve on the host. Review the offer on the receiver. Each native transfer ends the session automatically. To resume, pair again and use the same original file and receiving path.
+
+To build the Windows app, run the following commands.
 
 ```powershell
 npm ci --ignore-scripts
@@ -125,6 +129,6 @@ For 24 hours after a save, DropMesh can use its local receipt to check the origi
 
 ## Current limits
 
-The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Joining as an installed peer, a persistent queue and a production security review are still pending.
+The client, font and WebAssembly hashing code ship inside the executable. No CDN or runtime Node.js process is needed. The Android app hosts a session and uses ZXing for QR generation. Android joining, a persistent queue and a production security review are still pending.
 
 [Architecture](ARCHITECTURE.md) · [Public Sans licence](web/OFL.txt) · [hash-wasm licence](https://github.com/Daninet/hash-wasm/blob/master/LICENSE) · [ZXing licence](android/assets/ZXing-LICENSE.txt)

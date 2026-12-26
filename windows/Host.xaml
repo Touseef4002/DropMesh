@@ -75,12 +75,20 @@
   <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
    <Grid Margin="30,18,30,17" MaxWidth="1040">
     <StackPanel Name="Setup">
-     <TextBlock Text="Share files" Style="{StaticResource Title}"/>
+     <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+       <RadioButton Name="HostMode" Content="_Host" IsChecked="True" Margin="0,0,18,0"/>
+       <RadioButton Name="ReceiveMode" Content="Join to _receive" Margin="0,0,18,0"/>
+       <RadioButton Name="SendMode" Content="Join to se_nd"/>
+      </StackPanel>
+      <TextBlock Text="Share files" Style="{StaticResource Title}"/>
+     </DockPanel>
      <TextBlock Text="Connect one device on the same local network." Style="{StaticResource Note}" Margin="0,4,0,16"/>
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <Border Background="White" BorderBrush="#D8E4E4" BorderThickness="1" CornerRadius="13" Padding="22,19">
        <StackPanel>
+        <StackPanel Name="Outgoing">
         <TextBlock Text="File to share" FontSize="18" FontWeight="SemiBold"/>
         <Grid Name="DropZone" AllowDrop="True" Height="184" Margin="0,14,0,4" Background="#EFF8F6">
          <Rectangle RadiusX="9" RadiusY="9" Stroke="#6DAFA2" StrokeDashArray="5 4"/>
@@ -98,12 +106,19 @@
           <Button Name="Browse" HorizontalAlignment="Center" Content="Choose _file" Padding="15,6"/>
          </StackPanel>
         </Grid>
+        </StackPanel>
+        <StackPanel Name="Incoming">
+         <StackPanel Name="ReceiveInfo" Visibility="Collapsed">
+          <TextBlock Text="Incoming file" FontSize="18" FontWeight="SemiBold"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,10,0,12" Text="Choose where to save the file. You’ll see its name and size before you accept it."/>
+         </StackPanel>
         <Label Content="Save incoming file _as" Target="{Binding ElementName=Destination}"/>
         <DockPanel>
          <Button Name="SaveAs" DockPanel.Dock="Right" Content="_Browse" Margin="8,0,0,0"/>
          <TextBox Name="Destination" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.Name="Incoming file path"/>
         </DockPanel>
         <TextBlock Name="SaveHint" Text="Existing files are never overwritten." Style="{StaticResource Note}" Margin="0,7,0,0"/>
+        </StackPanel>
        </StackPanel>
       </Border>
       <Border Grid.Column="2" Background="White" BorderBrush="#D8E4E4" BorderThickness="1" CornerRadius="13" Padding="22,19">
@@ -111,6 +126,7 @@
         <TextBlock Text="Connection" FontSize="18" FontWeight="SemiBold"/>
         <Label Content="Local _IPv4 address" Target="{Binding ElementName=Address}"/>
         <ComboBox Name="Address" IsEditable="True" Padding="8,4" VerticalContentAlignment="Center" MinHeight="38" AutomationProperties.Name="Local IPv4 address"/>
+        <StackPanel Name="Credentials">
         <Label Content="HTTPS certifi_cate" Target="{Binding ElementName=Certificate}"/>
         <DockPanel>
          <Button Name="PickCert" DockPanel.Dock="Right" Content="Select" AutomationProperties.Name="Select certificate" Margin="8,0,0,0"/>
@@ -122,6 +138,17 @@
          <TextBox Name="KeyFile" AutomationProperties.Name="Private key path"/>
         </DockPanel>
         <TextBlock Style="{StaticResource Note}" Margin="0,14,0,0" Text="Use a PEM certificate for this address that the other device trusts. Keep the key on this PC."/>
+        </StackPanel>
+        <StackPanel Name="JoinFields" Visibility="Collapsed">
+         <Label Content="Host address and _port" Target="{Binding ElementName=Endpoint}"/>
+         <DockPanel>
+          <Button Name="Search" DockPanel.Dock="Right" Content="_Find nearby" Margin="8,0,0,0"/>
+          <ComboBox Name="Endpoint" IsEditable="True" Padding="8,4" VerticalContentAlignment="Center" MinHeight="38" AutomationProperties.Name="Host address and port"/>
+         </DockPanel>
+         <Label Content="One-use _invitation" Target="{Binding ElementName=InvitationKey}"/>
+         <PasswordBox Name="InvitationKey" Padding="8,5" MinHeight="38" MaxLength="32" AutomationProperties.Name="One-use invitation"/>
+         <TextBlock Style="{StaticResource Note}" Margin="0,14,0,0" Text="Choose a nearby host or enter its address, such as 192.168.1.20:8443. Compare the fingerprint on both screens before approving."/>
+        </StackPanel>
        </StackPanel>
       </Border>
      </Grid>

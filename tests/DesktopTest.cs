@@ -167,6 +167,47 @@ internal static class DesktopTest
             await Wait(() => ui.Get<Button>("Start").Visibility == Visibility.Visible);
             try { using (var response = await pending) Check(response.StatusCode != HttpStatusCode.OK, "Pending pairing approved"); }
             catch (WebException) { }
+            var server = ui;
+            foreach (bool sending in new[] {false,true}) {
+                ui = server;
+                var target = Path.Combine(folder, sending ? "sent.bin" : "download.bin");
+                ui.Get<TextBox>("Destination").Text = sending ? target : output;
+                Click("Start");
+                await Wait(() => ui.Get<TextBlock>("Fingerprint").Text.Length > 0 && ui.Get<Image>("QR").Source != null);
+                string keyText = ui.Get<TextBox>("Invite").Text;
+                string endpoint = new Uri(ui.Get<TextBox>("Origin").Text).Authority;
+                string fingerprint = ui.Get<TextBlock>("Fingerprint").Text.Split('\n')[1];
+                ui = new Desktop();
+                var client = ui;
+                ui.Get<RadioButton>(sending ? "SendMode" : "ReceiveMode").IsChecked = true;
+                ui.Get<ComboBox>("Address").Text = "127.0.0.1";
+                if (sending) ui.SelectFile(source);
+                else ui.Get<TextBox>("Destination").Text = target;
+                if (!sending) {
+                    Click("Search");
+                    await Wait(() => ui.Get<Button>("Search").IsEnabled);
+                    Check(ui.Get<ComboBox>("Endpoint").Items.Contains(endpoint), "Discovery did not list host");
+                }
+                ui.Get<ComboBox>("Endpoint").Text = endpoint;
+                ui.Get<PasswordBox>("InvitationKey").Password = keyText;
+                Render("desktop-" + (sending ? "send" : "receive"), 888, 650);
+                Click("Start");
+                await Wait(() => ui.Get<StackPanel>("Decision").Visibility == Visibility.Visible);
+                Check(ui.Get<TextBlock>("Detail").Text == fingerprint, "Wrong fingerprint");
+                Click("Approve");
+                await Wait(() => server.Get<TextBlock>("Code").Text.Length == 6 && client.Get<TextBlock>("Code").Text.Length == 6);
+                ui = server;
+                Check(ui.Get<TextBlock>("Code").Text == client.Get<TextBlock>("Code").Text, "Pairing codes differ");
+                Click("Approve");
+                ui = sending ? server : client;
+                await Wait(() => ui.Get<StackPanel>("Decision").Visibility == Visibility.Visible);
+                Check(ui.Get<TextBlock>("Detail").Text.Contains("résumé.txt"), "Wrong offer");
+                Click("Approve");
+                await Wait(() => client.Get<Button>("Start").Visibility == Visibility.Visible && server.Get<Button>("Start").Visibility == Visibility.Visible);
+                Check(File.ReadAllText(target) == File.ReadAllText(source), "Native transfer mismatch");
+                Check(client.Get<TextBlock>("Status").Text.Contains("verified"), "Missing confirmation");
+            }
+            Console.WriteLine("Native discovery, manual entry, pairing, send and receive passed.");
             Console.WriteLine("Desktop controls, pairing, download, rejection, verified save, restart and pending stop passed.");
         } catch (Exception e) { failure = e; }
         if (ui.Get<Button>("Stop").Visibility == Visibility.Visible) {

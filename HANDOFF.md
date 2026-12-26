@@ -4,7 +4,7 @@ Updated 2026-12-26 | [Public repository](https://github.com/Touseef4002/DropMesh
 
 ## Where to resume
 
-The Windows companion can join a host using `--join IP:PORT receive PATH` or `--join IP:PORT send PATH`. Its first stdin line is the invitation. Run `node tests/peer.mjs --release` after building to test both directions. The native client checks an approved leaf certificate, pairs with six digits, transfers one file and disconnects. Next expose nearby and manual joining in the Windows and Android interfaces. Android hosts need to show their fingerprint first.
+The Windows companion can join a host using `--join IP:PORT receive PATH` or `--join IP:PORT send PATH`. Its first stdin line is the invitation. Run `node tests/peer.mjs --release` after building to test both directions. The native client checks an approved leaf certificate, pairs with six digits, transfers one file and disconnects. The WPF test passed with two windows, including discovery, manual entry, matching fingerprints, both directions and verified saves. Next expose joining and the host fingerprint on Android.
 
 The shared host now advertises pending invitations on the selected interface. Run `target/debug/dropmesh.exe --nearby LOCAL_IPV4` from another device. The Windows multicast loopback test found the host and confirmed withdrawal. Keep manual entry available when multicast fails. Test live Android Wi-Fi multicast and cross-device withdrawal on a private LAN.
 
@@ -40,6 +40,6 @@ Build and run the Android host using [README.md](README.md). The local test APK 
 
 ## Open limits
 
-No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. The Windows GUI hosts a browser session. Native peer joining, graphical discovery, history, multi-file offers and a signed Windows installer remain pending.
+No physical device pair, real QR scan, Safari connection, Android 17 runtime permission, WAN-disconnected LAN or performance result has passed yet. The emulator trial used a PC. The Android activity hosts one session with one offer and one upload up to 1 GiB each. Receipt checks require the original file, the host’s saved copy and the sidecar within 24 hours. Copies already exported from private Android storage need manual verification. Android peer joining, history, multi-file offers and a signed Windows installer remain pending.
 
 Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before continuing. Check `git status -sb` and `git log -3 --oneline`.
